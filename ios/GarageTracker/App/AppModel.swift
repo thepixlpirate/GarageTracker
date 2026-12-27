@@ -511,8 +511,26 @@ final class AppModel {
                           markerIcon: defaults.string(forKey: MyLook.iconKey),
                           markerColor: defaults.string(forKey: MyLook.colorKey),
                           isAdmin: true)
-        let fresh = cloud.people()
-        if cloud.lastError != nil && fresh.isEmpty {
+        var fresh = cloud.people()
+        // You're always on your own map, even before you're in a group (or
+        // when iCloud isn't reachable): from this phone's own location.
+        if !fresh.contains(where: { $0.driver.userId == me }),
+           let here = drive.lastFix ?? CLLocationManager().location {
+            let battery = UIDevice.current.batteryLevel
+            fresh.insert(LivePerson(
+                driver: Driver(userId: me, name: cloud.myName, avatarUrl: nil,
+                               markerColor: defaults.string(forKey: MyLook.colorKey), seenAt: here.timestamp,
+                               markerStyle: defaults.string(forKey: MyLook.styleKey),
+                               markerIcon: defaults.string(forKey: MyLook.iconKey)),
+                latitude: here.coordinate.latitude, longitude: here.coordinate.longitude,
+                timestamp: here.timestamp,
+                speedKmh: here.speed >= 0 ? here.speed * 3.6 : nil,
+                batteryPct: battery >= 0 ? Double(battery * 100) : nil,
+                atPlace: cloud.places().first { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here) <= Double(max($0.radiusM, 75)) }?.name,
+                inVin: nil
+            ), at: 0)
+        }
+        if cloud.lastError != nil && fresh.count <= 1 && cloud.people().isEmpty && savedOfflineDate != nil {
             restoreOffline()
             offlineSince = offlineSince ?? savedOfflineDate
         } else {
