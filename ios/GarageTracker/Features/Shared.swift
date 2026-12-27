@@ -99,6 +99,8 @@ struct PersonAvatar: View {
     let driver: Driver
     var size: CGFloat = 40
     var ring: Color = .white
+    /// Border width; nil for the usual one.
+    var ringWidth: CGFloat? = nil
 
     @Environment(AppModel.self) private var app: AppModel?
 
@@ -112,7 +114,7 @@ struct PersonAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(Circle().stroke(ring, lineWidth: max(2, size * 0.07)))
+        .overlay(Circle().stroke(ring, lineWidth: ringWidth ?? max(2, size * 0.07)))
         .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
         .accessibilityLabel(driver.name)
     }

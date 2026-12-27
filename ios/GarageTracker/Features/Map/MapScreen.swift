@@ -355,7 +355,7 @@ struct MapScreen: View {
                 MapCircle(center: place?.coordinate ?? person.coordinate,
                           radius: CLLocationDistance(max(place?.radiusM ?? 0, 90)))
                     .foregroundStyle(Color.brand.opacity(0.16))
-                    .stroke(Color.brand, lineWidth: 2.5)
+                    .stroke(Color.brand, lineWidth: 1.5)
             }
             ForEach(shownPeople) { person in
                 Annotation(person.driver.name, coordinate: person.coordinate, anchor: .bottom) {
@@ -823,7 +823,13 @@ struct PersonMarker: View {
         return VStack(spacing: 0) {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(spacing: 6) {
-                DriverMapIcon(driver: person.driver, size: 52, vin: person.inVin ?? person.carVin)
+                Group {
+                    if (person.driver.markerStyle ?? "").isEmpty || person.driver.markerStyle == "photo" {
+                        PersonAvatar(driver: person.driver, size: 52, ring: .white, ringWidth: 1.5)
+                    } else {
+                        DriverMapIcon(driver: person.driver, size: 52, vin: person.inVin ?? person.carVin)
+                    }
+                }
                     .overlay(alignment: .bottomTrailing) {
                         if live {
                             Circle().fill(.green).frame(width: 13, height: 13)
@@ -864,6 +870,9 @@ struct PersonMarker: View {
             }
             .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
             .padding(.bottom, 14)
+            // Follow the app's light or dark look, not the map's (the map
+            // can be dark after sunset while the app is light).
+            .environment(\.colorScheme, AppLook.isDark ? .dark : .light)
         }
             // Their exact spot, under the point of the card.
             VStack(spacing: 0) {
@@ -1050,5 +1059,17 @@ struct Triangle: Shape {
         path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         path.closeSubpath()
         return path
+    }
+}
+
+
+/// Whether the app itself is showing dark (its own setting, or the iPhone's).
+enum AppLook {
+    @MainActor static var isDark: Bool {
+        switch UserDefaults.standard.string(forKey: "appearance") ?? "light" {
+        case "dark": return true
+        case "light": return false
+        default: return UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        }
     }
 }
