@@ -1,0 +1,55 @@
+name: Report a bug
+description: Something in the GarageTracker app, Apple Watch app or server isn't working right.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make GarageTracker better. Please don't include anyone's address, location or other private details.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - iPhone app
+        - Apple Watch app
+        - Widgets, Siri or Live Activities
+        - Server or website
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I tapped Ring phone on Sam's card, and..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open the map
+        2. Tap a person
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: App version and iPhone model
+      description: Settings › About in the app shows the version.
+      placeholder: "1.0.0 on iPhone 16 Pro, iOS 26.2"
+  - type: dropdown
+    id: family
+    attributes:
+      label: How does your family share?
+      options:
+        - iCloud (no server)
+        - My own server
+        - The demo
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag them here. Cover up any real names or places first.

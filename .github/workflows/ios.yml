@@ -1,0 +1,194 @@
+name: iPhone app
+
+# Builds and tests the iPhone app, and makes the App Store screenshots, on
+# GitHub's own Macs (free for public repos). Nothing is signed or uploaded
+# here; that's done from Xcode once the Apple developer account is ready
+# (see docs/app-store/SUBMITTING.md).
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make sure XcodeGen is installed
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+
+      - name: Get the Sentient font and the vehicle model list
+        continue-on-error: true
+        run: |
+          mkdir -p GarageTracker/Resources/Fonts
+          rm -rf /tmp/sentient && mkdir -p /tmp/sentient
+          if curl -fsSL -A "Mozilla/5.0" -o /tmp/sentient/sentient.zip "https://api.fontshare.com/v2/fonts/download/sentient"; then
+            unzip -oq /tmp/sentient/sentient.zip -d /tmp/sentient
+            for face in Regular Medium Bold; do
+              f=$(find /tmp/sentient -iname "Sentient-$face.otf" | head -n 1)
+              [ -z "$f" ] && f=$(find /tmp/sentient -iname "Sentient-$face.ttf" | head -n 1)
+              [ -n "$f" ] && cp "$f" GarageTracker/Resources/Fonts/
+            done
+          fi
+          ls -la GarageTracker/Resources/Fonts
+          python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
+          rm -rf /tmp/carlogos
+          git clone -q --depth 1 https://github.com/filippofilip95/car-logos-dataset /tmp/carlogos \
+            && python3 scripts/brand_logos.py /tmp/carlogos GarageTracker/Resources/BrandLogos | tail -n 3
+
+      - name: Make the Xcode project
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          xcodegen generate
+
+      - name: Build for the Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || {
+              echo "::group::Compile errors"
+              grep -E "error:" build.log | sort -u | head -n 150
+              echo "::endgroup::"
+              tail -n 30 build.log
+              exit 1
+            }
+          tail -n 20 build.log
+
+      - name: Run the tests
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          if [ -z "$SIM" ]; then echo "No iPhone simulator installed; skipping tests."; exit 0; fi
+          echo "Testing on simulator $SIM"
+          xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
+            -destination "id=$SIM" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO test | tail -n 80
+
+      # An unsigned GarageTracker.ipa for sideloading (Sideloadly, AltStore,
+      # SideStore), made on the same Mac so it never waits for a second one.
+      # It is posted on the "iPhone app (test build)" release page.
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+
+      - name: Package the .ipa
+        run: |
+          APP=build/DerivedData/Build/Products/Release-iphoneos/GarageTracker.app
+          test -d "$APP"
+          rm -rf Payload GarageTracker.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry GarageTracker.ipa Payload
+          ls -la GarageTracker.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarageTracker-ipa
+          path: ios/GarageTracker.ipa
+
+      - name: Post it on the release page
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=ios-test-build
+          NOTES="Test build ${{ github.run_number }} from $(git rev-parse --short HEAD), $(date -u '+%Y-%m-%d %H:%M UTC').
+
+          Unsigned, for sideloading with your own Apple ID (Sideloadly, AltStore or SideStore). See docs/app-store/SIDELOADING.md."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "iPhone app (test build)" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" --title "iPhone app (test build)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" GarageTracker.ipa --clobber
+
+  screenshots:
+    # App Store screenshots of the demo, on the biggest iPhone simulator.
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the Sentient font and the vehicle model list
+        continue-on-error: true
+        run: |
+          mkdir -p GarageTracker/Resources/Fonts
+          rm -rf /tmp/sentient && mkdir -p /tmp/sentient
+          if curl -fsSL -A "Mozilla/5.0" -o /tmp/sentient/sentient.zip "https://api.fontshare.com/v2/fonts/download/sentient"; then
+            unzip -oq /tmp/sentient/sentient.zip -d /tmp/sentient
+            for face in Regular Medium Bold; do
+              f=$(find /tmp/sentient -iname "Sentient-$face.otf" | head -n 1)
+              [ -z "$f" ] && f=$(find /tmp/sentient -iname "Sentient-$face.ttf" | head -n 1)
+              [ -n "$f" ] && cp "$f" GarageTracker/Resources/Fonts/
+            done
+          fi
+          ls -la GarageTracker/Resources/Fonts
+          python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
+          rm -rf /tmp/carlogos
+          git clone -q --depth 1 https://github.com/filippofilip95/car-logos-dataset /tmp/carlogos \
+            && python3 scripts/brand_logos.py /tmp/carlogos GarageTracker/Resources/BrandLogos | tail -n 3
+
+      - name: Make the Xcode project
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Take the screenshots
+        run: |
+          set -o pipefail
+          # Apple's required size is the 6.9" iPhone (Pro Max).
+          SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone [0-9]+ Pro Max' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          if [ -z "$SIM" ]; then
+            SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          fi
+          echo "Using simulator $SIM"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          rm -rf build/Shots.xcresult shots
+          xcodebuild -project GarageTracker.xcodeproj -scheme Screenshots \
+            -destination "id=$SIM" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Shots.xcresult \
+            CODE_SIGNING_ALLOWED=NO test | tail -n 40
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path build/Shots.xcresult --output-path shots
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ios/shots
+
