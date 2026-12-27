@@ -463,12 +463,24 @@ struct PlaceEditView: View {
     @State private var search = ""
     @State private var results: [MKMapItem] = []
     @State private var searching = false
+    @State private var locating = false
 
     init(place: Place, isNew: Bool) {
         self.isNew = isNew
         _place = State(initialValue: place)
+        // A fence size a little off one of ours (from an older version or the
+        // website) snaps to the nearest one, so the choices don't show twice.
+        if let near = Self.sizes.first(where: { abs($0 - place.radiusM) <= max(4, $0 / 10) }) {
+            _place = State(initialValue: { var p = place; p.radiusM = near; return p }())
+        }
         if isNew && place.latitude == 0 && place.longitude == 0 {
-            _camera = State(initialValue: .userLocation(fallback: .automatic))
+            // Start where the phone last was; "Use current location" refines it.
+            if let here = CLLocationManager().location?.coordinate {
+                _camera = State(initialValue: .region(MKCoordinateRegion(center: here, latitudinalMeters: Double(place.radiusM) * 5, longitudinalMeters: Double(place.radiusM) * 5)))
+                _center = State(initialValue: here)
+            } else {
+                _camera = State(initialValue: .automatic)
+            }
         } else {
             _camera = State(initialValue: .region(MKCoordinateRegion(
                 center: place.coordinate,
@@ -649,14 +661,28 @@ struct PlaceEditView: View {
                 .buttonStyle(.plain)
             }
             Button {
-                withAnimation { camera = .userLocation(fallback: .automatic) }
+                // Jump to where you are once. (Following the location kept
+                // moving the map and froze the screen.)
+                locating = true
+                Task {
+                    defer { locating = false }
+                    guard let spot = await app.safety.currentLocation() else {
+                        error = "Couldn't find where you are. Check that Location is allowed for GarageTracker."
+                        return
+                    }
+                    withAnimation {
+                        camera = .region(MKCoordinateRegion(center: spot.coordinate, latitudinalMeters: Double(place.radiusM) * 5, longitudinalMeters: Double(place.radiusM) * 5))
+                    }
+                    center = spot.coordinate
+                }
             } label: {
-                Label("Use current location", systemImage: "location")
+                Label(locating ? "Finding you…" : "Use current location", systemImage: "location")
                     .font(.rounded(15, .medium)).foregroundStyle(.primary)
                     .frame(maxWidth: .infinity).frame(height: 38)
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
+            .disabled(locating)
             ZStack {
                 Map(position: $camera) {
                     UserAnnotation()
@@ -697,7 +723,7 @@ struct PlaceEditView: View {
             Text("Fence Size: \(sizeLabel(place.radiusM))").font(.rounded(16))
             Picker("Fence size", selection: $place.radiusM) {
                 ForEach(sizeChoices, id: \.self) { meters in
-                    Text(shortSize(meters) + (meters == 152 ? " • Medium" : "")).tag(meters)
+                    Text(shortSize(meters)).tag(meters)
                 }
             }
             .pickerStyle(.segmented)
