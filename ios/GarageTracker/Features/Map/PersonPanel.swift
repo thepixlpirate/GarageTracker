@@ -18,6 +18,7 @@ struct PersonPanelContent: View {
     @State private var showDriving = false
     @State private var loaded = false
     @State private var lookingAt: Place?
+    @State private var savingHere: Place?
     @State private var lookVersion = 0
 
     private var isMe: Bool { person.driver.userId == app.profile?.userId }
@@ -62,6 +63,16 @@ struct PersonPanelContent: View {
 
     // MARK: Where they are
 
+    /// Not driving, not at a saved place, and the exact spot is shared.
+    private var canSaveHere: Bool {
+        !isDriving && savedPlaceHere == nil && !person.isApproximate && !person.isPaused
+    }
+
+    /// Open the new-place screen right on this spot (it fills in the address).
+    private func saveHere() {
+        savingHere = Place(id: 0, name: "", latitude: person.latitude, longitude: person.longitude, radiusM: 76, notify: true)
+    }
+
     private var statusCard: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -100,6 +111,24 @@ struct PersonPanelContent: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change how \(place.name) looks")
+            } else if canSaveHere {
+                // Not at a saved place: tap to save this spot as one.
+                Button { saveHere() } label: {
+                    GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 59, height: 59)
+                        .background(Color.brand.opacity(0.12), in: Circle())
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "plus")
+                                .font(.rounded(10, .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 22, height: 22)
+                                .background(Color.brand, in: Circle())
+                                .offset(x: 2, y: 2)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Save this spot as a place")
             } else {
                 GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
                     .foregroundStyle(Color.brand)
@@ -108,6 +137,13 @@ struct PersonPanelContent: View {
             }
         }
         .card()
+        .contentShape(Rectangle())
+        .contextMenu {
+            if canSaveHere {
+                Button { saveHere() } label: { Label("Save this spot as a place", systemImage: "mappin.and.ellipse") }
+            }
+        }
+        .sheet(item: $savingHere) { place in PlaceEditView(place: place, isNew: true) }
         .sheet(item: $lookingAt) { place in
             PlaceLookPicker(place: place, personId: person.driver.userId, personName: person.driver.firstName) { lookVersion += 1 }
         }
