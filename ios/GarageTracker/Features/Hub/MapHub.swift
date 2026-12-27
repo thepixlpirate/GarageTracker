@@ -822,9 +822,9 @@ struct PersonListRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PersonAvatar(driver: person.driver, size: 41)
-                .padding(4)
-                .overlay(Circle().stroke(ringColor, lineWidth: 3))
+            // Just their round picture (a red ring only if they need help).
+            PersonAvatar(driver: person.driver, size: 49, ring: .clear)
+                .overlay(Circle().stroke(Color.red, lineWidth: inTrouble ? 3 : 0))
             VStack(alignment: .leading, spacing: 3) {
                 Text(person.driver.name).font(.rounded(15, .bold)).lineLimit(1)
                 HStack(spacing: 5) {
