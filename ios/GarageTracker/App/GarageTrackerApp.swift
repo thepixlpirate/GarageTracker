@@ -31,7 +31,11 @@ struct GarageTrackerApp: App {
                 // Set on the whole window, so open sheets (like Settings) switch
                 // right away too, and "Match iPhone" really goes back to the phone's look.
                 .onChange(of: appearance, initial: true) { _, look in Self.applyLook(look) }
-                .task { try? await Task.sleep(for: .milliseconds(150)); Self.applyLook(appearance) }
+                .task {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    Self.applyLook(appearance)
+                    KeyboardDismisser.install()
+                }
                 .onOpenURL { url in app.open(url) }
                 .task { app.start() }
                 // Long-press menu on the app icon.

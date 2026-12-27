@@ -103,7 +103,15 @@ extension DemoData {
 
         let truck = Car(name: "The Truck", year: 2019, make: "Ford", model: "F-150", vin: vehicles[0].vin, vehicleType: "Truck")
         truck.trim = "XLT SuperCrew"
-        truck.engine = "3.5L 6-cyl"
+        truck.engine = "3.5L V6 EcoBoost"
+        truck.exteriorColor = "Blue Jeans Metallic"
+        truck.interiorColor = "Gray Cloth"
+        truck.tireSize = "275/65R18"
+        truck.tirePressure = "35"
+        truck.oilType = "Full Synthetic 5W-30"
+        truck.oilCapacity = "6.0 qt"
+        truck.oilFilter = "FL-500S"
+        truck.airFilter = "FA-1883"
         truck.odometerKm = 98_412
         truck.fuelLevelPct = 58
         truck.fuelUpdated = now

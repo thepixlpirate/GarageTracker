@@ -6,8 +6,7 @@ import UIKit
 /// odometer over time and every job, plus numbered receipt pages.
 struct ResaleReportView: View {
     let car: Car
-    enum Kind: String, CaseIterable { case summary = "Summary", receipts = "With receipts" }
-    @State private var kind: Kind = .receipts
+    @State private var kind: ReportKind = .service
     @State private var options = ExportOptions()
     @State private var pdf: URL?
     @State private var csv: URL?
@@ -22,7 +21,9 @@ struct ResaleReportView: View {
                 preview
                 optionsCard
                 actions
-                Text("Made on your phone from your own records. Not an inspection or a dealer warranty record.")
+                Text(kind == .service
+                 ? "For you or your mechanic: specs, fluids and every job. Add specs and fluids when editing the vehicle."
+                 : "For a buyer: one page with the photo, highlights, upgrades and recent maintenance. Made from your own records; not an inspection or dealer record.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
@@ -34,7 +35,7 @@ struct ResaleReportView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
-                    Text("Resale Report").font(.rounded(17, .semibold))
+                    Text("Reports").font(.rounded(17, .semibold))
                     Text(car.subtitle ?? car.title).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -42,8 +43,8 @@ struct ResaleReportView: View {
                 if let pdf { ShareLink(item: pdf) { Image(systemName: "square.and.arrow.up") } }
             }
         }
-        .task(id: "\(kind.rawValue)\(options.prices)\(options.details)\(options.partNumbers)\(options.shop)\(options.include.rawValue)") {
-            pdf = ResalePDF.make(car: car, receipts: kind != .summary, options: options)
+        .task(id: "\(kind.rawValue)\(options.prices)\(options.details)\(options.partNumbers)\(options.shop)\(options.receipts)\(options.include.rawValue)") {
+            pdf = ReportPDF.make(car: car, kind: kind, options: options)
             pdfVersion += 1
             csv = ResalePDF.csv(car: car)
         }
@@ -51,7 +52,7 @@ struct ResaleReportView: View {
 
     private var segments: some View {
         HStack(spacing: 2) {
-            ForEach(Kind.allCases, id: \.self) { k in
+            ForEach(ReportKind.allCases, id: \.self) { k in
                 Button { withAnimation(.snappy) { kind = k } } label: {
                     Text(k.rawValue).font(.system(size: 14, weight: kind == k ? .semibold : .regular))
                         .foregroundStyle(kind == k ? Color.white : .primary)
@@ -89,10 +90,8 @@ struct ResaleReportView: View {
     private var pageNote: String {
         let services = car.sortedServices.filter(options.keeps)
         let receipts = services.filter { $0.receipt != nil }.count
-        switch kind {
-        case .summary: return "\(services.count) records"
-        case .receipts: return "\(services.count) records • \(receipts) receipts"
-        }
+        let base = kind == .service ? "\(services.count) records" : "1 page summary"
+        return options.receipts && receipts > 0 ? "\(base) • \(receipts) receipts" : base
     }
 
     private var optionsCard: some View {
@@ -103,6 +102,7 @@ struct ResaleReportView: View {
                 toggle("Line items", "list.bullet", $options.details)
                 toggle("Shop names", "wrench.and.screwdriver", $options.shop)
                 toggle("Part numbers", "number", $options.partNumbers)
+                toggle("Receipt pages", "doc.text.image", $options.receipts)
             }
             HStack(spacing: 6) {
                 ForEach(ExportOptions.Include.allCases, id: \.self) { inc in
@@ -212,6 +212,7 @@ struct ExportOptions: Equatable {
     var details = true
     var partNumbers = false
     var shop = true
+    var receipts = false
 
     func keeps(_ entry: ServiceEntry) -> Bool {
         let isMod = entry.catalog.category == "mod"

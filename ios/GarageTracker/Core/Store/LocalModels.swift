@@ -20,6 +20,16 @@ final class Car {
     var vehicleType: String = "Car"
     var fuelType: String = ""
     var engine: String = ""
+    // Specs and fluids, typed in by the owner (for the service and resale reports).
+    var exteriorColor: String = ""
+    var interiorColor: String = ""
+    var tireSize: String = ""
+    var tirePressure: String = ""
+    var oilType: String = ""
+    var oilCapacity: String = ""
+    var oilFilter: String = ""
+    var airFilter: String = ""
+    var cabinFilter: String = ""
     @Attribute(.externalStorage) var photo: Data?
     /// The card's color when there's no photo, like the insurance cards: a
     /// swatch name ("ocean") or "#RRGGBB". Empty means the standard blue.

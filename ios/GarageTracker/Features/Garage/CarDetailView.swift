@@ -508,7 +508,7 @@ struct CarDetailView: View {
                 Divider().padding(.leading, 52)
                 linkRow("road.lanes", "Trips", "\(car.sortedTrips.count) drives") { TripsListView(car: car) }
                 Divider().padding(.leading, 52)
-                linkRow("doc.richtext.fill", "Resale report", "Service history as a PDF") { ResaleReportView(car: car) }
+                linkRow("doc.richtext.fill", "Reports", "Service history or a resale report, as a PDF") { ResaleReportView(car: car) }
                 if recallsOn {
                     Divider().padding(.leading, 52)
                     linkRow("exclamationmark.shield.fill", "Recalls", recallLine, tint: .red) { RecallsView(car: car) }

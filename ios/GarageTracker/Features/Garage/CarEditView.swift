@@ -35,6 +35,15 @@ struct CarEditView: View {
     @State private var model = ""
     @State private var trim = ""
     @State private var engine = ""
+    @State private var exteriorColor = ""
+    @State private var interiorColor = ""
+    @State private var tireSize = ""
+    @State private var tirePressure = ""
+    @State private var oilType = ""
+    @State private var oilCapacity = ""
+    @State private var oilFilter = ""
+    @State private var airFilter = ""
+    @State private var cabinFilter = ""
     @State private var fuelType = ""
     @State private var vehicleType = "Car"
     @State private var odometer = ""
@@ -120,6 +129,31 @@ struct CarEditView: View {
                                 Text(message).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
+                    }
+
+                    group {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Specs and fluids").font(.rounded(17, .semibold))
+                            Text("All optional. They show on the service and resale reports.").font(.rounded(13)).foregroundStyle(.secondary)
+                        }
+                        field("Engine", prompt: "Like 3.5L V6 EcoBoost", text: $engine)
+                        HStack(spacing: 8) {
+                            field("Outside color", prompt: "Like Blue Jeans", text: $exteriorColor)
+                            field("Inside", prompt: "Like Gray Cloth", text: $interiorColor)
+                        }
+                        HStack(spacing: 8) {
+                            field("Tire size", prompt: "Like 275/65R18", text: $tireSize)
+                            field("Tire PSI", prompt: "35", text: $tirePressure, keyboard: .numberPad)
+                        }
+                        HStack(spacing: 8) {
+                            field("Oil", prompt: "Like Full Synthetic 5W-30", text: $oilType)
+                            field("Oil amount", prompt: "Like 6.0 qt", text: $oilCapacity)
+                        }
+                        HStack(spacing: 8) {
+                            field("Oil filter", prompt: "Like FL-500S", text: $oilFilter)
+                            field("Air filter", prompt: "Like FA-1883", text: $airFilter)
+                        }
+                        field("Cabin filter", prompt: "Optional", text: $cabinFilter)
                     }
 
                     if app.hasFamily {
@@ -339,6 +373,15 @@ struct CarEditView: View {
         model = car.model
         trim = car.trim
         engine = car.engine
+        exteriorColor = car.exteriorColor
+        interiorColor = car.interiorColor
+        tireSize = car.tireSize
+        tirePressure = car.tirePressure
+        oilType = car.oilType
+        oilCapacity = car.oilCapacity
+        oilFilter = car.oilFilter
+        airFilter = car.airFilter
+        cabinFilter = car.cabinFilter
         fuelType = car.fuelType
         vehicleType = car.vehicleType
         odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
@@ -378,6 +421,16 @@ struct CarEditView: View {
         target.model = model.trimmingCharacters(in: .whitespaces)
         target.trim = trim
         target.engine = engine
+        let clean = { (text: String) in text.trimmingCharacters(in: .whitespaces) }
+        target.exteriorColor = clean(exteriorColor)
+        target.interiorColor = clean(interiorColor)
+        target.tireSize = clean(tireSize).uppercased()
+        target.tirePressure = clean(tirePressure)
+        target.oilType = clean(oilType)
+        target.oilCapacity = clean(oilCapacity)
+        target.oilFilter = clean(oilFilter).uppercased()
+        target.airFilter = clean(airFilter).uppercased()
+        target.cabinFilter = clean(cabinFilter).uppercased()
         target.fuelType = fuelType
         target.vehicleType = vehicleType
         if let miles = parseNumber(odometer) {
