@@ -122,7 +122,9 @@ struct GarageScreen: View {
             }
             // A vehicle on this phone that looks like one on the server: ask once.
             .task(id: matchKey) {
-                guard match == nil, app.isConnected else { return }
+                guard app.isConnected else { return }
+                await importServerVehicles()
+                guard match == nil else { return }
                 match = GarageMatch.find(cars: cars, server: app.vehicles)
             }
             .alert(
@@ -382,6 +384,35 @@ struct GarageScreen: View {
         .buttonStyle(.plain)
     }
 
+    /// Server vehicles show up in the garage like any other: each one the
+    /// phone doesn't have yet is added here (joined to the server one, so
+    /// what you log is sent there too). Only once each, so a vehicle you
+    /// delete from the phone doesn't come back.
+    private func importServerVehicles() async {
+        let key = "garage.imported"
+        var imported = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        let context = app.store.mainContext
+        for vehicle in app.vehicles where !imported.contains(vehicle.vin) {
+            let already = cars.contains { car in
+                car.serverVIN == vehicle.vin || (!car.vin.isEmpty && car.vin.uppercased() == vehicle.vin.uppercased())
+                    || GarageMatch.similar(car, vehicle)
+            }
+            imported.insert(vehicle.vin)
+            if already { continue }
+            let car = Car(name: vehicle.nickname ?? "", year: vehicle.year, make: vehicle.make ?? "", model: vehicle.model ?? "",
+                          vin: vehicle.vin, vehicleType: vehicle.vehicleType ?? "Car")
+            car.serverVIN = vehicle.vin
+            car.personUserId = vehicle.personUserId
+            if let km = vehicle.latestOdometerKm?.value, km > 0 { car.noteOdometer(km) }
+            if let path = vehicle.mainPhotoUrl, let client = app.client {
+                car.photo = try? await client.data(path)
+            }
+            context.insert(car)
+        }
+        try? context.save()
+        UserDefaults.standard.set(Array(imported), forKey: key)
+    }
+
     private var matchKey: String {
         app.vehicles.map(\.vin).joined() + "|" + cars.map { "\($0.id)\($0.serverVIN ?? "")\($0.vin)\($0.model)" }.joined()
     }
@@ -436,7 +467,7 @@ struct GarageMatch: Identifiable {
         return nil
     }
 
-    private static func similar(_ car: Car, _ vehicle: GarageVehicle) -> Bool {
+    static func similar(_ car: Car, _ vehicle: GarageVehicle) -> Bool {
         // Different real VINs are different vehicles.
         if car.vin.count == 17, vehicle.vin.count == 17, car.vin.uppercased() != vehicle.vin.uppercased() { return false }
         guard let year = car.year, year == vehicle.year else { return false }

@@ -431,17 +431,8 @@ struct PhotoCropView: View {
     private var baseScale: CGFloat { max(side / max(image.size.width, 1), side / max(image.size.height, 1)) }
 
     var body: some View {
+        NavigationStack {
         VStack(spacing: 20) {
-            HStack {
-                Button("Cancel") { done(nil) }
-                Spacer()
-                Text("Move and zoom").font(.headline)
-                Spacer()
-                Button("Use photo") { done(render()) }.fontWeight(.semibold)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
             Spacer()
             ZStack {
                 Image(uiImage: image)
@@ -481,6 +472,17 @@ struct PhotoCropView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
+        .navigationTitle("Move and zoom")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.black, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { done(nil) } }
+            ToolbarItem(placement: .confirmationAction) { Button("Use photo") { done(render()) }.fontWeight(.semibold) }
+        }
+        }
+        .preferredColorScheme(.dark)
     }
 
     /// Keep the photo covering the whole circle.

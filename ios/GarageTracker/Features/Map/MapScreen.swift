@@ -250,6 +250,9 @@ struct MapScreen: View {
                         .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
                 }
             }
+            // Your own picture is already on the map as one of the people, so
+            // only show the phone's own dot when you aren't.
+            if !shownPeople.contains(where: { $0.driver.userId == app.profile?.userId }) {
             UserAnnotation { _ in
                 if UserDefaults.standard.string(forKey: MyLook.styleKey) != nil || app.myMapIcon != nil {
                     MyMapMarker(app: app, cars: cars, size: 34)
@@ -260,6 +263,7 @@ struct MapScreen: View {
                     }
                     .shadow(color: .black.opacity(0.3), radius: 2)
                 }
+            }
             }
             if showPlaces {
                 ForEach(app.places) { place in
