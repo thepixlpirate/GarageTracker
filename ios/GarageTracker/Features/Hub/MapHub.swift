@@ -358,10 +358,10 @@ struct HubPanel<Accessory: View>: View {
                             selectedContent
                         } else {
                         switch tab {
-                        case .people: PeopleTab(people: people, present: tapPresent, focus: focus)
+                        case .people: PeopleTab(people: people, present: tapPresent, focus: tapFocus)
                         case .pets: PetsTab(present: tapPresent)
-                        case .items: ItemsTab(present: tapPresent, focus: focus)
-                        case .places: PlacesTab(suggestions: suggestions, present: tapPresent, focus: focus)
+                        case .items: ItemsTab(present: tapPresent, focus: tapFocus)
+                        case .places: PlacesTab(suggestions: suggestions, present: tapPresent, focus: tapFocus)
                         }
                         }
                     }
@@ -411,6 +411,12 @@ struct HubPanel<Accessory: View>: View {
         .onChange(of: selected?.id) { _, _ in
             withAnimation(.spring(duration: 0.4)) { height = .middle }
         }
+    }
+
+    /// Move the map, unless the finger was really dragging the panel.
+    private func tapFocus(_ coordinate: CLLocationCoordinate2D) {
+        guard Date().timeIntervalSince(lastPanelMove) > 0.4 else { return }
+        focus(coordinate)
     }
 
     /// Open what was tapped, unless the finger was really dragging the panel.
