@@ -91,6 +91,7 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
             timestamp,
             speed_kmh=position.speed_kmh,
             battery_pct=position.phone_battery_pct,
+            charging=position.phone_charging,
             source="traccar",
             vin=device.vin if follow else None,
         )

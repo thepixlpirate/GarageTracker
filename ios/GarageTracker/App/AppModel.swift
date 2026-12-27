@@ -527,7 +527,8 @@ final class AppModel {
                 speedKmh: here.speed >= 0 ? here.speed * 3.6 : nil,
                 batteryPct: battery >= 0 ? Double(battery * 100) : nil,
                 atPlace: cloud.places().first { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here) <= Double(max($0.radiusM, 75)) }?.name,
-                inVin: nil
+                inVin: nil,
+                charging: [.charging, .full].contains(UIDevice.current.batteryState)
             ), at: 0)
         }
         if cloud.lastError != nil && fresh.count <= 1 && cloud.people().isEmpty && savedOfflineDate != nil {

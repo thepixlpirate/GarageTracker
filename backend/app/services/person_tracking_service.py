@@ -45,6 +45,7 @@ class PersonTrackingService:
         battery_pct: float | None,
         source: str,
         vin: str | None,
+        charging: bool | None = None,
     ) -> None:
         from app.services.privacy_service import round_area, sharing_state
 
@@ -73,6 +74,7 @@ class PersonTrackingService:
                 timestamp=timestamp,
                 speed_kmh=speed_kmh,
                 battery_pct=battery_pct,
+                charging=charging,
                 source=source[:10],
                 vin=vin,
             )

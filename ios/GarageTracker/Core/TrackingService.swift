@@ -13,6 +13,8 @@ struct TrackPoint: Codable {
     let altitude: Double?
     let accuracy: Double
     let battery: Double?
+    /// The phone was charging when this spot was taken.
+    var charging: Bool? = nil
     /// OBD2 numbers sent along with this point (fuel, rpm, odometer...).
     var extras: [String: String]? = nil
 }
@@ -256,6 +258,7 @@ final class TrackingService {
                 altitude: location.verticalAccuracy >= 0 ? location.altitude : nil,
                 accuracy: location.horizontalAccuracy,
                 battery: level >= 0 ? Double(level * 100) : nil,
+                charging: [.charging, .full].contains(UIDevice.current.batteryState),
                 extras: extrasNow()
             )
         )
@@ -323,6 +326,7 @@ final class TrackingService {
         if let course = point.course { items.append(URLQueryItem(name: "bearing", value: String(format: "%.0f", course))) }
         if let altitude = point.altitude { items.append(URLQueryItem(name: "altitude", value: String(format: "%.0f", altitude))) }
         if let battery = point.battery { items.append(URLQueryItem(name: "batt", value: String(format: "%.0f", battery))) }
+        if let charging = point.charging { items.append(URLQueryItem(name: "charge", value: charging ? "true" : "false")) }
         for (name, value) in (point.extras ?? [:]).sorted(by: { $0.key < $1.key }) {
             items.append(URLQueryItem(name: name, value: value))
         }

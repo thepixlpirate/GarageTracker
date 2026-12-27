@@ -172,11 +172,12 @@ struct SheetHeader: View {
 /// Battery chip shown on avatars and person cards.
 struct BatteryChip: View {
     let percent: Double
+    var charging = false
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol)
-                .foregroundStyle(percent <= 15 ? .red : percent <= 30 ? Color.brandDeep : Color.brand)
+            Image(systemName: charging ? "battery.100percent.bolt" : symbol)
+                .foregroundStyle(charging ? .green : percent <= 15 ? .red : percent <= 30 ? Color.brandDeep : Color.brand)
             Text("\(Int(percent))%")
         }
         .font(.rounded(12, .bold))
@@ -255,5 +256,20 @@ enum TextScale {
     static func size(_ size: CGFloat) -> CGFloat {
         let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
         return min(scaled, size * 1.45)
+    }
+}
+
+
+/// The battery symbol for a percent, with a bolt while charging.
+enum BatterySymbol {
+    static func name(_ percent: Double, charging: Bool) -> String {
+        if charging { return "battery.100percent.bolt" }
+        switch percent {
+        case ..<15: return "battery.0percent"
+        case ..<40: return "battery.25percent"
+        case ..<65: return "battery.50percent"
+        case ..<90: return "battery.75percent"
+        default: return "battery.100percent"
+        }
     }
 }

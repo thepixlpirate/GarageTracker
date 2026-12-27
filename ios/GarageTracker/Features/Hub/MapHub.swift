@@ -284,9 +284,11 @@ struct HubPanel<Accessory: View>: View {
                                 .minimumScaleFactor(0.6)
                             Spacer(minLength: 8)
                             if let battery = person.batteryPct {
-                                Label("\(Int(battery))%", systemImage: battery < 15 ? "battery.0percent" : battery < 40 ? "battery.25percent" : battery < 65 ? "battery.50percent" : battery < 90 ? "battery.75percent" : "battery.100percent")
+                                let charging = person.charging == true
+                                Label(charging ? "\(Int(battery))% Charging" : "\(Int(battery))%",
+                                      systemImage: BatterySymbol.name(battery, charging: charging))
                                     .font(.rounded(14, .semibold))
-                                    .foregroundStyle(battery <= 15 ? Color.red : Color.primary)
+                                    .foregroundStyle(charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
                                     .padding(.horizontal, 12).frame(height: 34)
                                     .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
@@ -818,8 +820,8 @@ struct PersonListRow: View {
             VStack(alignment: .trailing, spacing: 6) {
                 if let battery = person.batteryPct {
                     HStack(spacing: 4) {
-                        Image(systemName: battery < 20 ? "battery.25percent" : battery < 60 ? "battery.50percent" : "battery.75percent")
-                            .foregroundStyle(battery < 20 ? Color.red : .secondary)
+                        Image(systemName: BatterySymbol.name(battery, charging: person.charging == true))
+                            .foregroundStyle(person.charging == true ? Color.green : battery < 20 ? Color.red : .secondary)
                         Text("\(Int(battery))%").font(.rounded(11, .semibold))
                     }
                 }

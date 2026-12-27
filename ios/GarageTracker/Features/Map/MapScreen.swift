@@ -903,7 +903,7 @@ struct PersonMarker: View {
                 DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40, vin: person.inVin ?? person.carVin)
                     .overlay(Circle().stroke(Color.red, lineWidth: inTrouble ? 3 : 0))
                 if isSelected, let battery = person.batteryPct {
-                    BatteryChip(percent: battery)
+                    BatteryChip(percent: battery, charging: person.charging == true)
                         .scaleEffect(0.85)
                         .offset(x: -14, y: 8)
                 }

@@ -464,6 +464,7 @@ struct PlaceEditView: View {
     @State private var results: [MKMapItem] = []
     @State private var searching = false
     @State private var locating = false
+    @FocusState private var nameFocused: Bool
 
     init(place: Place, isNew: Bool) {
         self.isNew = isNew
@@ -594,6 +595,7 @@ struct PlaceEditView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change this place's icon or picture")
                 TextField("Like Home, Work or School", text: $place.name)
+                    .focused($nameFocused)
                     .font(.rounded(17))
                     .padding(.horizontal, 12).frame(height: 46)
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -603,10 +605,25 @@ struct PlaceEditView: View {
                     ForEach(Self.presets, id: \.0) { name, emoji in
                         let on = place.name == name || (name == "Gym/Activity" && place.name == "Gym")
                         Button {
-                            let names = Self.presets.map(\.0) + ["Gym"]
-                            if place.name.trimmingCharacters(in: .whitespaces).isEmpty || names.contains(place.name) {
+                            // Fill in the name and switch the icon to match.
+                            let icon: String
+                            switch name {
+                            case "Home": icon = "home-blue"
+                            case "Work": icon = "work"
+                            case "School": icon = "school"
+                            case "Gym/Activity": icon = "gym"
+                            default: icon = "pin"
+                            }
+                            if name == "Other" {
+                                place.name = ""
+                                nameFocused = true
+                            } else {
                                 place.name = name == "Gym/Activity" ? "Gym" : name
                             }
+                            let defaults = UserDefaults.standard
+                            defaults.set(icon, forKey: PlaceLook.key(place.id))
+                            defaults.set(defaults.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
+                            lookVersion += 1
                         } label: {
                             Label(name, systemImage: emoji)
                                 .font(.system(size: 14, weight: on ? .semibold : .regular))

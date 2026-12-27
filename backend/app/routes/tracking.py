@@ -106,6 +106,8 @@ class LivePerson(BaseModel):
     timestamp: datetime
     speed_kmh: float | None = None
     battery_pct: float | None = None
+    #: Their phone is charging (None: unknown).
+    charging: bool | None = None
     at_place: str | None = None
     #: The vehicle their last report also counted for, if any.
     in_vin: str | None = None
@@ -415,6 +417,7 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
                 timestamp=point.timestamp,
                 speed_kmh=None if hidden else point.speed_kmh,
                 battery_pct=point.battery_pct,
+                charging=point.charging,
                 at_place=None if hidden else places_now.get(uid),
                 in_vin=None if hidden else point.vin,
                 car_vin=own_car.get(uid),

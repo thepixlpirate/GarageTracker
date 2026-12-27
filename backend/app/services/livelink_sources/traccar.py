@@ -105,6 +105,22 @@ class TraccarPosition:
     altitude: float | None
     phone_battery_pct: float | None
     extras: dict[str, float]
+    #: The phone was charging (None: not reported).
+    phone_charging: bool | None = None
+
+
+def _flag(value: Any) -> bool | None:
+    """'true' / '1' / True → True, 'false' / '0' / False → False, else None."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text in ("true", "1", "yes"):
+        return True
+    if text in ("false", "0", "no"):
+        return False
+    return None
 
 
 def _num(value: Any) -> float | None:
@@ -164,6 +180,7 @@ def parse_json_body(body: Mapping[str, Any]) -> TraccarPosition | None:
     heading = _num(coords.get("heading"))
     battery = location.get("battery") or {}
     level = _num(battery.get("level")) if isinstance(battery, Mapping) else None
+    charging = _flag(battery.get("is_charging")) if isinstance(battery, Mapping) else None
     extras: dict[str, float] = {}
     for key, value in (location.get("extras") or {}).items():
         number = _num(value)
@@ -179,6 +196,7 @@ def parse_json_body(body: Mapping[str, Any]) -> TraccarPosition | None:
         altitude=_num(coords.get("altitude")),
         phone_battery_pct=round(level * 100, 1) if level is not None and 0 <= level <= 1 else None,
         extras=extras,
+        phone_charging=charging,
     )
 
 
@@ -226,6 +244,7 @@ def parse_query(params: Mapping[str, str]) -> TraccarPosition | None:
         altitude=_num(params.get("altitude")),
         phone_battery_pct=battery if battery is not None and 0 <= battery <= 100 else None,
         extras=extras,
+        phone_charging=_flag(params.get("charge")),
     )
 
 

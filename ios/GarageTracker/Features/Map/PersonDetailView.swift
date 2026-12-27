@@ -69,7 +69,7 @@ struct PersonDetailView: View {
             ZStack(alignment: .bottom) {
                 DriverMapIcon(driver: person.driver, size: 76)
                 if let battery = person.batteryPct {
-                    BatteryChip(percent: battery).offset(y: 12)
+                    BatteryChip(percent: battery, charging: person.charging == true).offset(y: 12)
                 }
             }
             .padding(.bottom, person.batteryPct == nil ? 0 : 10)

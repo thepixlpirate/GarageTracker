@@ -352,6 +352,8 @@ final class CloudFamily {
             record["at"] = location.timestamp
             record["speed"] = location.speed >= 0 ? location.speed * 3.6 : 0
             record["battery"] = battery >= 0 ? Double(battery * 100) : nil
+            let state = UIDevice.current.batteryState
+            record["charging"] = (state == .charging || state == .full) ? 1 : 0
             record["place"] = here
             record["sharing"] = sharing ? 1 : 0
             record["markerStyle"] = look.string(forKey: MyLook.styleKey)
@@ -402,7 +404,8 @@ final class CloudFamily {
                 batteryPct: record["battery"] as? Double,
                 atPlace: record["place"] as? String,
                 inVin: nil,
-                paused: paused ? true : nil
+                paused: paused ? true : nil,
+                charging: (record["charging"] as? Int).map { $0 == 1 }
             )
         }
     }

@@ -129,6 +129,8 @@ struct LivePerson: Codable, Identifiable, Hashable {
     var pausedUntil: Date? = nil
     /// Only their rough area (about 2 km / 1 mi) is shared.
     var approximate: Bool? = nil
+    /// Their phone is charging (nil: not known).
+    var charging: Bool? = nil
 
     var id: Int { driver.userId }
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
@@ -147,7 +149,7 @@ struct LivePerson: Codable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case driver, latitude, longitude, timestamp, paused, approximate
+        case driver, latitude, longitude, timestamp, paused, approximate, charging
         case speedKmh = "speed_kmh"
         case batteryPct = "battery_pct"
         case atPlace = "at_place"

@@ -196,6 +196,8 @@ class PersonPoint(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     speed_kmh: Mapped[float | None] = mapped_column(Float)
     battery_pct: Mapped[float | None] = mapped_column(Float)
+    #: The phone was charging (None: the tracker didn't say).
+    charging: Mapped[bool | None] = mapped_column(Boolean)
     #: "traccar" (a phone tracker) or "browser" (Share Location).
     source: Mapped[str] = mapped_column(String(10), nullable=False, default="traccar")
     #: The vehicle it also counted for, if any.
