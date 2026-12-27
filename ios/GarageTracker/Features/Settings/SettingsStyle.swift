@@ -30,6 +30,8 @@ extension View {
             .background(Color.hubBackground)
             .listSectionSpacing(18)
             .fontDesign(.default)
+            // Section titles bold and easy to see, on every settings page.
+            .headerProminence(.increased)
             .tint(.brand)
     }
 }
@@ -93,10 +95,9 @@ struct CardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
                 HStack(spacing: 7) {
-                    if let symbol { Image(systemName: symbol).font(.rounded(13, .semibold)) }
-                    Text(title.uppercased()).font(.rounded(13, .semibold)).tracking(0.3)
+                    if let symbol { Image(systemName: symbol).font(.rounded(14, .semibold)).foregroundStyle(Color.brand) }
+                    Text(title).font(.rounded(17, .bold)).foregroundStyle(.primary)
                 }
-                .foregroundStyle(.secondary)
                 .padding(.leading, 6)
             }
             VStack(alignment: .leading, spacing: 0) {

@@ -32,7 +32,7 @@ struct PersonPanelContent: View {
     }
 
     private var isDriving: Bool {
-        Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow && (person.speedKmh ?? 0) >= 8
+        person.isDriving
     }
 
     var body: some View {
@@ -177,6 +177,8 @@ struct PersonPanelContent: View {
 
     private var headline: String {
         if let note = person.privacyNote { return note }
+        if person.movement == .walking { return "Walking · \(Format.speed(kmh: person.speedKmh ?? 0))" }
+        if person.movement == .moving { return "On the move · \(Format.speed(kmh: person.speedKmh ?? 0))" }
         if isDriving {
             let eta = DriveETA.shared.text(for: person.driver.userId).map { " · \($0)" } ?? ""
             return "Driving · \(Format.speed(kmh: person.speedKmh ?? 0))\(eta)"

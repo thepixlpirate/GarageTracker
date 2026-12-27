@@ -28,43 +28,43 @@ struct SettingsScreen: View {
                 groupHeader
 
                 Section {
+                    row("person.crop.circle.fill", "Your profile", "Your name, photo and how you look on the map", tint: Color.brand) { AccountSettingsView() }
+                    row("location.fill", "Location sharing", "Sharing on or off, pause, battery saver, guest links", tint: .cyan) { LocationSharingView() }
+                    row("bell.badge.fill", "Notifications", "What you're told about: arrivals, drives, battery", tint: .orange) { MyNotificationsView(group: current) }
+                } header: {
+                    sectionTitle("You", "person.fill")
+                }
+
+                Section {
                     if let current {
-                        row("person.3.fill", "Members & permissions", "Who's in \(current.name), who sees what, remove people", tint: .blue) {
+                        row("person.3.fill", "Members", "Who's in \(current.name), invite or remove people", tint: .blue) {
                             GroupManageView(group: current) { await reload() }
                         }
                     }
-                    row("mappin.and.ellipse", "Saved places", "Home, work, school and your own spots", tint: .indigo) { FamilyScreen() }
-                    row("bell.badge.fill", "Notifications", "Arrivals, departures, driving and who gets yours", tint: .orange) { MyNotificationsView(group: current) }
+                    row("mappin.and.ellipse", "Places and alerts", "Home, work, school, arrival and curfew alerts", tint: .indigo) { FamilyScreen() }
                 } header: {
-                    sectionTitle("Your group")
+                    sectionTitle(current.map { "Your group: \($0.name)" } ?? "Your group", "person.3.fill")
                 }
 
                 Section {
-                    row("person.crop.circle.fill", "Account & profile", "Your name, photo and map marker", tint: Color.brand) { AccountSettingsView() }
-                    row("location.fill", "Location sharing", "Pause, battery saver, guest links", tint: .cyan) { LocationSharingView() }
-                    row("map.fill", "Map style & appearance", "Light and dark map, app look, suggestions", tint: .green) { MapAppearanceView() }
-                } header: {
-                    sectionTitle("You")
-                }
-
-                Section {
-                    row("sos", "SOS & crash detection", "Who gets your SOS, crash alerts, emergency contacts", tint: .red) { SafetySettingsView() }
+                    row("sos", "SOS and crash detection", "Emergency alerts, who gets them, emergency contacts", tint: .red) { SafetySettingsView() }
                     row("lock.shield.fill", "Privacy and security", "Our promise, drive history, delete everything", tint: .teal) { PrivacySecurityView() }
                 } header: {
-                    sectionTitle("Safety & privacy")
+                    sectionTitle("Safety and privacy", "shield.fill")
                 }
 
                 Section {
-                    row("car.fill", "Driving & vehicles", "Your usual vehicle, garage features, units", tint: Color.navy) { DrivingSettingsView() }
+                    row("car.fill", "Driving and vehicles", "Your usual vehicle, garage features, miles or km", tint: Color.navy) { DrivingSettingsView() }
+                    row("map.fill", "Map and appearance", "Light or dark, map style, place suggestions", tint: .green) { MapAppearanceView() }
                 } header: {
-                    sectionTitle("Garage & driving")
+                    sectionTitle("App", "iphone")
                 }
 
                 Section {
-                    row("server.rack", "Your own server", "Website and smart home (optional)", tint: .gray) { OwnServerView() }
-                    row("info.circle.fill", "About", "Version, source code, credits", tint: .gray) { AboutSettingsView() }
+                    row("server.rack", "Your own server", "Optional: use your own server and website", tint: .gray) { OwnServerView() }
+                    row("info.circle.fill", "About", "Version, help, report a problem, credits", tint: .gray) { AboutSettingsView() }
                 } header: {
-                    sectionTitle("More")
+                    sectionTitle("More", "ellipsis.circle.fill")
                 }
 
                 Section {
@@ -165,8 +165,15 @@ struct SettingsScreen: View {
         }
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased()).font(.rounded(13, .medium)).foregroundStyle(.secondary)
+    private func sectionTitle(_ text: String, _ symbol: String) -> some View {
+        Label {
+            Text(text).font(.rounded(17, .bold)).foregroundStyle(.primary).lineLimit(1)
+        } icon: {
+            Image(systemName: symbol).font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+        }
+        .labelStyle(.titleAndIcon)
+        .textCase(nil)
+        .padding(.leading, -4)
     }
 
     /// The same switch as in Location sharing.
@@ -783,6 +790,17 @@ struct AboutSettingsView: View {
                     Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
                 }
                 NavigationLink { CreditsView() } label: { Label("Open-source credits", systemImage: "heart.fill") }
+            }
+            Section("Help") {
+                Link(destination: URL(string: "https://github.com/thepixlpirate/GarageTracker/issues/new?template=bug_report.yml")!) {
+                    Label("Report a problem", systemImage: "ladybug.fill")
+                }
+                Link(destination: URL(string: "https://github.com/thepixlpirate/GarageTracker/issues/new?template=feature_request.yml")!) {
+                    Label("Suggest a feature", systemImage: "lightbulb.fill")
+                }
+                Link(destination: SettingsScreen.privacyURL) {
+                    Label("Privacy policy", systemImage: "hand.raised.fill")
+                }
             }
         }
         .settingsLook()

@@ -201,7 +201,14 @@ struct PersonDetailView: View {
     private var status: String {
         if let note = person.privacyNote { return note }
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
-        if live, let speed = person.speedKmh, speed >= 5 { return "Driving · \(Format.speed(kmh: speed))" }
+        if live, let speed = person.speedKmh {
+            switch person.movement {
+            case .driving: return "Driving · \(Format.speed(kmh: speed))"
+            case .moving: return "On the move · \(Format.speed(kmh: speed))"
+            case .walking: return "Walking"
+            case .still: break
+            }
+        }
         if let place = person.atPlace {
             if let last = stops.last, Date().timeIntervalSince(last.endedAt) < 15 * 60 {
                 return "At \(place) since \(last.startedAt.formatted(date: .omitted, time: .shortened))"

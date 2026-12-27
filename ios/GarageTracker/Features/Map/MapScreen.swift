@@ -458,7 +458,7 @@ struct MapScreen: View {
     private var groupSubtitle: String {
         let now = Date()
         let active = shownPeople.filter { now.timeIntervalSince($0.timestamp) < 15 * 60 }.count
-        let driving = shownPeople.filter { now.timeIntervalSince($0.timestamp) < MapLabel.liveWindow && ($0.speedKmh ?? 0) >= 5 }.count
+        let driving = shownPeople.filter { $0.isDriving }.count
         return driving > 0 ? "\(active) active • \(driving) driving" : "\(active) active"
     }
 
@@ -819,7 +819,7 @@ struct PersonMarker: View {
     /// that points at their spot. Tapping it only centers the map.
     private var selectedCard: some View {
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
-        let driving = live && (person.speedKmh ?? 0) >= 5
+        let driving = person.isDriving
         return VStack(spacing: 0) {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(spacing: 6) {
@@ -834,6 +834,9 @@ struct PersonMarker: View {
                 VStack(spacing: 0) {
                     if let note = person.privacyNote {
                         Text(note).font(.rounded(13, .semibold))
+                    } else if person.movement == .walking || person.movement == .moving {
+                        Text(person.movement == .walking ? "Walking" : "On the move").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(Format.speed(kmh: person.speedKmh ?? 0)).font(.rounded(15, .bold)).foregroundStyle(Color.brand)
                     } else if driving {
                         Text("Driving").font(.rounded(13)).foregroundStyle(.secondary)
                         Text(DriveETA.shared.text(for: person.driver.userId) ?? Format.speed(kmh: person.speedKmh ?? 0))
@@ -875,8 +878,9 @@ struct PersonMarker: View {
     /// The name and what they're doing, in a bubble above them.
     private var callout: some View {
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
-        let driving = live && (person.speedKmh ?? 0) >= 5
+        let driving = person.isDriving
         let status: String = person.privacyNote
+            ?? (person.movement == .walking ? "Walking" : person.movement == .moving ? "On the move" : nil)
             ?? (driving ? (DriveETA.shared.text(for: person.driver.userId) ?? "Driving \(Format.speed(kmh: person.speedKmh ?? 0))")
                 : person.atPlace.map { "At \($0)" } ?? "Updated \(Format.ago(person.timestamp))")
         return VStack(spacing: 1) {

@@ -413,7 +413,7 @@ struct HubPanel<Accessory: View>: View {
     /// "Active now • Driving", "Active now", "Seen 2 hr ago".
     private func personState(_ person: LivePerson) -> String {
         let age = Date().timeIntervalSince(person.timestamp)
-        let driving = age < MapLabel.liveWindow && (person.speedKmh ?? 0) >= 5
+        let driving = person.isDriving
         if age < 15 * 60 { return driving ? "Active now • Driving" : "Active now" }
         return "Seen \(Format.ago(person.timestamp))"
     }
@@ -571,7 +571,14 @@ private struct PeopleTab: View {
     private func statusLine(_ person: LivePerson) -> String {
         if let note = person.privacyNote { return note }
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
-        if live, let speed = person.speedKmh, speed >= 5 { return "Driving · \(Format.speed(kmh: speed))" }
+        if live, let speed = person.speedKmh {
+            switch person.movement {
+            case .driving: return "Driving · \(Format.speed(kmh: speed))"
+            case .moving: return "On the move · \(Format.speed(kmh: speed))"
+            case .walking: return "Walking"
+            case .still: break
+            }
+        }
         if let place = person.atPlace { return "At \(place) · updated \(Format.ago(person.timestamp))" }
         return "Updated \(Format.ago(person.timestamp))"
     }
@@ -799,7 +806,7 @@ struct PersonListRow: View {
     var inTrouble = false
 
     private var live: Bool { Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow }
-    private var driving: Bool { live && (person.speedKmh ?? 0) >= 5 }
+    private var driving: Bool { person.isDriving }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -852,6 +859,8 @@ struct PersonListRow: View {
             if let eta = DriveETA.shared.text(for: person.driver.userId) { return "Driving • \(eta)" }
             return "Driving • \(Format.speed(kmh: person.speedKmh ?? 0))"
         }
+        if person.movement == .walking { return "Walking" }
+        if person.movement == .moving { return "On the move" }
         if let place = person.atPlace { return "At \(place)" }
         return live ? "Here now" : "Last seen"
     }
@@ -864,6 +873,7 @@ struct PersonListRow: View {
     private var tag: String {
         if inTrouble { return "SOS" }
         if driving { return "Driving" }
+        if person.movement == .walking { return "Walking" }
         return "Safe"
     }
 }

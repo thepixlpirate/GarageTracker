@@ -92,7 +92,14 @@ enum WidgetWriter {
     private static func status(_ person: LivePerson) -> String {
         if let note = person.privacyNote { return note }
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
-        if live, let speed = person.speedKmh, speed >= 5 { return "Driving · \(Format.speed(kmh: speed))" }
+        if live, let speed = person.speedKmh {
+            switch person.movement {
+            case .driving: return "Driving · \(Format.speed(kmh: speed))"
+            case .moving: return "On the move · \(Format.speed(kmh: speed))"
+            case .walking: return "Walking"
+            case .still: break
+            }
+        }
         if let place = person.atPlace { return "At \(place)" }
         return live ? "Out and about" : "Seen \(Format.ago(person.timestamp))"
     }

@@ -135,6 +135,19 @@ struct LivePerson: Codable, Identifiable, Hashable {
     var id: Int { driver.userId }
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
     var isPaused: Bool { paused ?? false }
+
+    /// What they're doing, from their latest speed (only while it's fresh).
+    enum Movement { case still, walking, moving, driving }
+    var movement: Movement {
+        guard Date().timeIntervalSince(timestamp) < 5 * 60, !isPaused, let speed = speedKmh else { return .still }
+        switch speed {
+        case 20...: return .driving
+        case 9..<20: return .moving      // running or biking
+        case 2..<9: return .walking
+        default: return .still
+        }
+    }
+    var isDriving: Bool { movement == .driving }
     var isApproximate: Bool { approximate ?? false }
 
     /// "Paused until 6:30 PM", "Rough area", or nil when sharing normally.
