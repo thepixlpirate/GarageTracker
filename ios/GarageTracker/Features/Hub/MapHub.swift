@@ -259,6 +259,9 @@ struct HubPanel<Accessory: View>: View {
     @State private var listDrag: CGFloat = 0
     /// Whether this touch on the list moves the panel (decided when it starts).
     @State private var listMovesPanel: Bool?
+    /// When the list last moved the panel: a tap right after is the end of
+    /// that drag, not a tap on whoever was under the finger.
+    @State private var lastPanelMove = Date.distantPast
     /// The list is scrolled to its very top.
     @State private var atTop = true
     @State private var drivingFor: Driver?
@@ -355,10 +358,10 @@ struct HubPanel<Accessory: View>: View {
                             selectedContent
                         } else {
                         switch tab {
-                        case .people: PeopleTab(people: people, present: present, focus: focus)
-                        case .pets: PetsTab(present: present)
-                        case .items: ItemsTab(present: present, focus: focus)
-                        case .places: PlacesTab(suggestions: suggestions, present: present, focus: focus)
+                        case .people: PeopleTab(people: people, present: tapPresent, focus: focus)
+                        case .pets: PetsTab(present: tapPresent)
+                        case .items: ItemsTab(present: tapPresent, focus: focus)
+                        case .places: PlacesTab(suggestions: suggestions, present: tapPresent, focus: focus)
                         }
                         }
                     }
@@ -410,6 +413,12 @@ struct HubPanel<Accessory: View>: View {
         }
     }
 
+    /// Open what was tapped, unless the finger was really dragging the panel.
+    private func tapPresent(_ item: HubSheet) {
+        guard Date().timeIntervalSince(lastPanelMove) > 0.4 else { return }
+        present(item)
+    }
+
     /// "Active now • Driving", "Active now", "Seen 2 hr ago".
     private func personState(_ person: LivePerson) -> String {
         let age = Date().timeIntervalSince(person.timestamp)
@@ -437,7 +446,10 @@ struct HubPanel<Accessory: View>: View {
                     let vertical = abs(value.translation.height) > abs(value.translation.width)
                     listMovesPanel = height != .high || (atTop && down && vertical)
                 }
-                if listMovesPanel == true { listDrag = value.translation.height }
+                if listMovesPanel == true {
+                    listDrag = value.translation.height
+                    if abs(value.translation.height) > 6 { lastPanelMove = Date() }
+                }
             }
             .onEnded { value in
                 if listMovesPanel == true {
