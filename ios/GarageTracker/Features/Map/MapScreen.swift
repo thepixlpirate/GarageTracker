@@ -794,11 +794,64 @@ struct PersonMarker: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            if !isSelected && !inTrouble { callout }
-            row
+            if isSelected && !inTrouble {
+                selectedCard
+            } else {
+                if !inTrouble { callout }
+                row
+            }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelected)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The person you're looking at: their picture, how long they've been
+    /// there (or that they're driving), and the place's picture, in a card
+    /// that points at their spot. Tapping it only centers the map.
+    private var selectedCard: some View {
+        let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
+        let driving = live && (person.speedKmh ?? 0) >= 5
+        return TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(spacing: 6) {
+                DriverMapIcon(driver: person.driver, size: 52, vin: person.inVin ?? person.carVin)
+                    .overlay(alignment: .bottomTrailing) {
+                        if live {
+                            Circle().fill(.green).frame(width: 13, height: 13)
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                                .offset(x: 1, y: 1)
+                        }
+                    }
+                VStack(spacing: 0) {
+                    if let note = person.privacyNote {
+                        Text(note).font(.rounded(13, .semibold))
+                    } else if driving {
+                        Text("Driving").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(DriveETA.shared.text(for: person.driver.userId) ?? Format.speed(kmh: person.speedKmh ?? 0))
+                            .font(.rounded(15, .bold)).foregroundStyle(Color.brand)
+                    } else if let hereSince {
+                        Text("Here for").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(Self.length(from: hereSince, to: context.date)).font(.rounded(15, .bold))
+                    } else {
+                        Text("Updated").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(Format.ago(person.timestamp)).font(.rounded(15, .bold))
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                if !driving, let place, PlaceLook.hasPicture(place, person: person.driver.userId) {
+                    PlaceMarkerView(place: place, size: 44, personId: person.driver.userId)
+                        .frame(width: 60, height: 50)
+                }
+            }
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+            .frame(minWidth: 96)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .bottom) {
+                Triangle().fill(Color.card).frame(width: 22, height: 11).offset(y: 10)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+            .padding(.bottom, 10)
+        }
     }
 
     /// The name and what they're doing, in a bubble above them.
@@ -962,5 +1015,18 @@ struct DroppedPinCard: View {
                 area = [place.locality, place.administrativeArea].compactMap { $0 }.joined(separator: ", ")
             }
         }
+    }
+}
+
+
+/// A small downward point, for a card that points at a spot on the map.
+struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
