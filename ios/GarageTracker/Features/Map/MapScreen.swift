@@ -125,6 +125,11 @@ struct MapScreen: View {
                     .accessibilityLabel("Back to everyone")
                     Spacer()
                 }
+                .frame(maxWidth: .infinity, alignment: .top)
+                .overlay(alignment: .topTrailing) {
+                    // The same map buttons as the main map.
+                    if !panelExpanded { mapTools.transition(.opacity) }
+                }
                 .padding(.horizontal, 13)
                 .padding(.top, 4)
                 .transition(.opacity)
@@ -351,7 +356,7 @@ struct MapScreen: View {
             // The person you're looking at gets a soft circle around their spot.
             if let chosen = lookingAt, let person = shownPeople.first(where: { $0.id == chosen.id }),
                !app.safety.urgent.contains(where: { $0.userId == person.id }) {
-                let place = person.atPlace.flatMap { name in app.places.first { $0.name == name } }
+                let place = app.savedPlace(for: person)
                 MapCircle(center: place?.coordinate ?? person.coordinate,
                           radius: CLLocationDistance(max(place?.radiusM ?? 0, 90)))
                     .foregroundStyle(Color.brand.opacity(0.16))
@@ -366,7 +371,7 @@ struct MapScreen: View {
                         PersonMarker(person: person, isSelected: person.id == lookingAt?.id, hereSince: person.id == lookingAt?.id ? hereSince : nil,
                                      inTrouble: app.safety.urgent.contains { $0.userId == person.id },
                                      troubleIsCrash: app.safety.urgent.first { $0.userId == person.id }?.kind == "crash",
-                                     place: person.atPlace.flatMap { name in app.places.first { $0.name == name } })
+                                     place: app.savedPlace(for: person))
                     }
                     .buttonStyle(.plain)
                 }

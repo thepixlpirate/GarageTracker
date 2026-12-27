@@ -103,7 +103,7 @@ struct PersonPanelContent: View {
 
     /// Not driving, not at a saved place, and the exact spot is shared.
     private var canSaveHere: Bool {
-        !isDriving && savedPlaceHere == nil && !person.isApproximate && !person.isPaused
+        !isDriving && savedPlaceHere == nil && person.atPlace == nil && !person.isApproximate && !person.isPaused
     }
 
     /// Open the new-place screen right on this spot (it fills in the address).
@@ -170,9 +170,10 @@ struct PersonPanelContent: View {
     }
 
     /// The saved place they're at, if any.
+    /// The saved place they're at: by name, or else the place whose circle
+    /// they're inside.
     private var savedPlaceHere: Place? {
-        guard let name = person.atPlace ?? currentStop?.placeName else { return nil }
-        return app.places.first { $0.name == name }
+        app.savedPlace(for: person, named: person.atPlace ?? currentStop?.placeName)
     }
 
     private var headline: String {
@@ -834,5 +835,22 @@ struct PlaceAlertChoiceSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(main ? Color.brand.opacity(0.4) : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+extension AppModel {
+    /// The saved place someone is at: by name, or else the place whose circle
+    /// they're inside.
+    func savedPlace(for person: LivePerson, named name: String? = nil) -> Place? {
+        if let name = name ?? person.atPlace,
+           let match = places.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            return match
+        }
+        let here = CLLocation(latitude: person.latitude, longitude: person.longitude)
+        return places
+            .map { ($0, CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here)) }
+            .filter { $0.1 <= Double(max($0.0.radiusM, 100)) }
+            .min { $0.1 < $1.1 }?.0
     }
 }
