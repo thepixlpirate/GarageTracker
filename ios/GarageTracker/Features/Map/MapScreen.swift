@@ -348,6 +348,15 @@ struct MapScreen: View {
                     }
                 }
             }
+            // The person you're looking at gets a soft circle around their spot.
+            if let chosen = lookingAt, let person = shownPeople.first(where: { $0.id == chosen.id }),
+               !app.safety.urgent.contains(where: { $0.userId == person.id }) {
+                let place = person.atPlace.flatMap { name in app.places.first { $0.name == name } }
+                MapCircle(center: place?.coordinate ?? person.coordinate,
+                          radius: CLLocationDistance(max(place?.radiusM ?? 0, 90)))
+                    .foregroundStyle(Color.brand.opacity(0.16))
+                    .stroke(Color.brand, lineWidth: 2.5)
+            }
             ForEach(shownPeople) { person in
                 Annotation(person.driver.name, coordinate: person.coordinate, anchor: .bottom) {
                     Button {
@@ -662,7 +671,7 @@ struct MapScreen: View {
         // Aim a little below the spot so it sits above the panel.
         let shifted = CLLocationCoordinate2D(latitude: coordinate.latitude - 0.0025, longitude: coordinate.longitude)
         withAnimation(.easeInOut) {
-            camera = .region(MKCoordinateRegion(center: shifted, latitudinalMeters: 1200, longitudinalMeters: 1200))
+            camera = .region(MKCoordinateRegion(center: shifted, latitudinalMeters: 900, longitudinalMeters: 900))
         }
     }
 }
@@ -811,7 +820,8 @@ struct PersonMarker: View {
     private var selectedCard: some View {
         let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
         let driving = live && (person.speedKmh ?? 0) >= 5
-        return TimelineView(.periodic(from: .now, by: 60)) { context in
+        return VStack(spacing: 0) {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(spacing: 6) {
                 DriverMapIcon(driver: person.driver, size: 52, vin: person.inVin ?? person.carVin)
                     .overlay(alignment: .bottomTrailing) {
@@ -850,8 +860,16 @@ struct PersonMarker: View {
                 Triangle().fill(Color.card).frame(width: 22, height: 11).offset(y: 10)
             }
             .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-            .padding(.bottom, 10)
+            .padding(.bottom, 14)
         }
+            // Their exact spot, under the point of the card.
+            VStack(spacing: 0) {
+                Circle().fill(Color.brand).frame(width: 16, height: 16)
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+            }
+        }
+        .offset(y: 8)
     }
 
     /// The name and what they're doing, in a bubble above them.

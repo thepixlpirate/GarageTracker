@@ -19,6 +19,7 @@ struct PersonPanelContent: View {
     @State private var loaded = false
     @State private var lookingAt: Place?
     @State private var savingHere: Place?
+    @State private var placeAlertsVersion = 0
     @State private var lookVersion = 0
 
     private var isMe: Bool { person.driver.userId == app.profile?.userId }
@@ -37,6 +38,8 @@ struct PersonPanelContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             statusCard
+            if canSaveHere { addLocationCard }
+            if !isDriving, let place = savedPlaceHere { placeAlertsCard(place) }
             if !person.isPaused && showTimeline { todaySection }
             if let report, report.drives > 0 {
                 Button { showDriving = true } label: { drivingCard(report) }
@@ -63,6 +66,41 @@ struct PersonPanelContent: View {
 
     // MARK: Where they are
 
+    /// "Add this location": save where they are as a place.
+    private var addLocationCard: some View {
+        Button { saveHere() } label: {
+            HStack(spacing: 12) {
+                CardIcon(symbol: "mappin.and.ellipse")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add this location").font(.rounded(16, .semibold)).foregroundStyle(.primary)
+                    Text("Save it as Home, Work, School or your own place").font(.rounded(13)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 6)
+                CardPill(title: "Add")
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Arrive and leave alerts for the place they're at, on or off for you.
+    private func placeAlertsCard(_ place: Place) -> some View {
+        Toggle(isOn: Binding(
+            get: { _ = placeAlertsVersion; return !PlaceMute.isMuted(place) },
+            set: { PlaceMute.set(place, muted: !$0); placeAlertsVersion += 1 }
+        )) {
+            HStack(spacing: 12) {
+                CardIcon(symbol: "bell.badge")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Place alerts for \(place.name)").font(.rounded(16, .semibold))
+                    Text("Get notified when people arrive or leave").font(.rounded(13)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .tint(.green)
+        .card()
+    }
+
     /// Not driving, not at a saved place, and the exact spot is shared.
     private var canSaveHere: Bool {
         !isDriving && savedPlaceHere == nil && !person.isApproximate && !person.isPaused
@@ -75,20 +113,22 @@ struct PersonPanelContent: View {
 
     private var statusCard: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Circle().fill(Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow ? Color.green : Color.secondary)
-                        .frame(width: 9, height: 9)
-                    Text("Current activity").font(.rounded(12, .medium)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(headline).font(.rounded(20, .bold)).lineLimit(2)
+                    if Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow {
+                        Circle().fill(Color.green).frame(width: 9, height: 9)
+                    }
                 }
-                Text(headline).font(.rounded(21, .bold)).lineLimit(2)
                 if let since = currentStop?.startedAt, !isDriving {
-                    Text("Since \(since.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        Text("Since \(since.formatted(date: .omitted, time: .shortened)) • \(PersonMarker.length(from: since, to: context.date)) here")
+                            .font(.rounded(14)).foregroundStyle(.secondary)
+                    }
                 }
-                if let address, person.atPlace == nil || isDriving {
+                if let address {
                     Text(person.isApproximate ? "Near \(address)" : address)
-                        .font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Text(Date().timeIntervalSince(person.timestamp) < 60 ? "Updated just now" : "Updated \(Format.ago(person.timestamp))")
                     .font(.rounded(11)).foregroundStyle(.tertiary)
@@ -97,38 +137,18 @@ struct PersonPanelContent: View {
             if !isDriving, let place = savedPlaceHere {
                 // Tap to change how this place looks.
                 Button { lookingAt = place } label: {
-                    PlaceMarkerView(place: place, size: 60, version: lookVersion, personId: person.driver.userId)
-                        .frame(width: 69, height: 69)
-                        .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    PlaceMarkerView(place: place, size: 72, version: lookVersion, personId: person.driver.userId)
+                        .frame(width: 84, height: 78)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "pencil")
                                 .font(.rounded(9, .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 24, height: 24)
                                 .background(Color.brand, in: Circle())
-                                .offset(x: 4, y: 4)
                         }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change how \(place.name) looks")
-            } else if canSaveHere {
-                // Not at a saved place: tap to save this spot as one.
-                Button { saveHere() } label: {
-                    GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
-                        .foregroundStyle(Color.brand)
-                        .frame(width: 59, height: 59)
-                        .background(Color.brand.opacity(0.12), in: Circle())
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "plus")
-                                .font(.rounded(10, .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
-                                .background(Color.brand, in: Circle())
-                                .offset(x: 2, y: 2)
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Save this spot as a place")
             } else {
                 GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
                     .foregroundStyle(Color.brand)

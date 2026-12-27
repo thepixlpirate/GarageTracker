@@ -272,27 +272,26 @@ struct HubPanel<Accessory: View>: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
-                        // Their photo sits in a bump at the top of the card.
-                        Color.clear.frame(height: 36)
-                        VStack(spacing: 8) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.4))
+                            .frame(width: 33, height: 4)
+                            .padding(.top, 8)
+                            .frame(maxWidth: .infinity)
+                        HStack(alignment: .center, spacing: 10) {
                             Text(person.driver.name)
-                                .font(.rounded(23, .bold))
+                                .font(.rounded(26, .bold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                            HStack(spacing: 8) {
-                                if let battery = person.batteryPct {
-                                    Label("\(Int(battery))% battery", systemImage: battery < 20 ? "battery.25percent" : "battery.75percent")
-                                    Text("•")
-                                }
-                                Label(personState(person), systemImage: "location.fill")
+                            Spacer(minLength: 8)
+                            if let battery = person.batteryPct {
+                                Label("\(Int(battery))%", systemImage: battery < 15 ? "battery.0percent" : battery < 40 ? "battery.25percent" : battery < 65 ? "battery.50percent" : battery < 90 ? "battery.75percent" : "battery.100percent")
+                                    .font(.rounded(14, .semibold))
+                                    .foregroundStyle(battery <= 15 ? Color.red : Color.primary)
+                                    .padding(.horizontal, 12).frame(height: 34)
+                                    .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
                             }
-                            .font(.rounded(11, .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10).frame(height: 26)
-                            .background(Color.card, in: Capsule())
-                            .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
                         }
-                        .frame(maxWidth: .infinity)
                         .padding(.horizontal, 18)
                     } else {
                         Capsule()
@@ -390,27 +389,6 @@ struct HubPanel<Accessory: View>: View {
                     .shadow(color: .black.opacity(0.18), radius: 14, y: -2)
                     .ignoresSafeArea(edges: .bottom)
             )
-            .overlay(alignment: .top) {
-                if let person = selected {
-                    ZStack(alignment: .bottomTrailing) {
-                        Circle().fill(Color.hubBackground).frame(width: 85, height: 85)
-                        PersonAvatar(driver: person.driver, size: 78, ring: .clear)
-                            .padding(4)
-                            .overlay(Circle().stroke(AngularGradient(colors: [Color.brand, Color.brandDeep, Color.brand], center: .center), lineWidth: 4))
-                            .frame(width: 85, height: 85)
-                        if Date().timeIntervalSince(person.timestamp) < 15 * 60 {
-                            Circle().fill(Color.green).frame(width: 18, height: 18)
-                                .overlay(Circle().stroke(Color.hubBackground, lineWidth: 3))
-                                .offset(x: -10, y: -10)
-                        }
-                    }
-                    .offset(y: -48)
-                    .transition(.scale.combined(with: .opacity))
-                    .onTapGesture { drivingFor = person.driver }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("\(person.driver.name)'s driving")
-                }
-            }
             .sheet(item: $drivingFor) { driver in
                 InsightsSheet(personId: driver.userId)
             }
