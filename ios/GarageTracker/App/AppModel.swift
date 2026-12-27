@@ -1024,6 +1024,12 @@ final class AppModel {
             var copy = pet
             if isNew { copy.id = (demoPets.map(\.id).max() ?? 0) + 1; demoPets.append(copy) }
             else if let i = demoPets.firstIndex(where: { $0.id == pet.id }) { demoPets[i] = copy }
+            // No server: the photo stays on this phone.
+            if let photo, let jpeg = UIImage(data: photo)?.jpegData(compressionQuality: 0.85) {
+                try? jpeg.write(to: PetAvatar.localPhoto(copy.id))
+                let defaults = UserDefaults.standard
+                defaults.set(defaults.integer(forKey: PetAvatar.versionKey) + 1, forKey: PetAvatar.versionKey)
+            }
             pets = demoPets
             saveLocal()
             return copy

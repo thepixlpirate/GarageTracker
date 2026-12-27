@@ -368,6 +368,7 @@ struct PetDetailView: View {
     @State private var newRoutine = false
     @State private var confirmDelete = false
     @State private var confirmLost = false
+    @State private var editingPet = false
     @State private var lostAddress: String?
     @State private var error: String?
 
@@ -402,9 +403,17 @@ struct PetDetailView: View {
                             confirmLost = true
                         } label: {
                             Label("Report \(pet.name) missing", systemImage: "exclamationmark.triangle.fill")
-                                .font(.rounded(15, .semibold))
+                                .font(.rounded(16, .semibold))
                                 .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 18).padding(.vertical, 15)
+                                .background(Color.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.red.opacity(0.35), lineWidth: 1.5))
+                                .shadow(color: .red.opacity(0.15), radius: 10, y: 3)
                         }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     }
                 }
 
@@ -412,14 +421,14 @@ struct PetDetailView: View {
                     detail("pawprint.fill", "Kind", pet.kind.capitalized)
                     if !pet.breed.isEmpty { detail("tag.fill", "Breed", pet.breed) }
                     if !pet.color.isEmpty { detail("paintpalette.fill", "Color", pet.color) }
-                    if !pet.description.isEmpty { detail("sensor.tag.radiowaves.forward.fill", "Collar or tag", pet.description) }
+                    if !pet.description.isEmpty { detail("tag.fill", "Collar or tag", pet.description, tint: .red) }
                     if let kg = pet.weightKg {
                         detail("scalemass.fill", "Weight", Format.usesMiles ? "\(Int((kg / 0.453592).rounded())) lb" : String(format: "%.1f kg", kg))
                     }
                     if !pet.sex.isEmpty { detail("heart.fill", "Boy or girl", pet.sex == "male" ? "Boy" : "Girl") }
                     if let birthday = pet.birthday { detail("gift.fill", "Birthday", birthday) }
                 } header: {
-                    Text("Pet details")
+                    Text("Pet details").font(.rounded(19, .bold)).foregroundStyle(.primary).textCase(nil)
                 }
 
                 Section {
@@ -451,7 +460,7 @@ struct PetDetailView: View {
                     }
                 } header: {
                     HStack {
-                        Text("Routines")
+                        Text("Routines").font(.rounded(19, .bold)).foregroundStyle(.primary)
                         Spacer()
                         Button {
                             newRoutine = true
@@ -468,13 +477,30 @@ struct PetDetailView: View {
                 }
 
                 Section {
-                    Button(role: .destructive) {
-                        confirmDelete = true
-                    } label: {
-                        Label("Remove \(pet.name) from family", systemImage: "trash")
-                            .frame(maxWidth: .infinity)
-                            .foregroundStyle(.red)
+                    VStack(spacing: 12) {
+                        Button { editingPet = true } label: {
+                            Label("Edit \(pet.name)", systemImage: "pencil")
+                                .font(.rounded(16, .semibold))
+                                .foregroundStyle(Color.brandDeep)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.brand.opacity(0.3), lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                        Button { confirmDelete = true } label: {
+                            Label("Remove \(pet.name) from family", systemImage: "trash")
+                                .font(.rounded(16, .semibold))
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.red.opacity(0.3), lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)
@@ -494,6 +520,9 @@ struct PetDetailView: View {
             }
             .sheet(item: $editing, onDismiss: reload) { routine in
                 RoutineEditView(routine: routine, isNew: false)
+            }
+            .sheet(isPresented: $editingPet) {
+                PetEditView(pet: pet) { saved in pet = saved }
             }
             .sheet(isPresented: $newRoutine, onDismiss: reload) {
                 RoutineEditView(routine: PetRoutine(id: 0, petId: pet.id, title: "", minute: 12 * 60, days: "1111111", notes: "", enabled: true), isNew: true)
@@ -611,17 +640,18 @@ struct PetDetailView: View {
         }
     }
 
-    private func detail(_ symbol: String, _ label: String, _ value: String) -> some View {
+    private func detail(_ symbol: String, _ label: String, _ value: String, tint: Color = .brand) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.rounded(13, .semibold))
-                .foregroundStyle(Color.brand)
-                .frame(width: 28, height: 28)
-                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .font(.rounded(14, .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.12), in: Circle())
             Text(label).font(.rounded(15))
             Spacer()
-            Text(value).font(.rounded(15)).foregroundStyle(.secondary)
+            Text(value).font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
         }
+        .padding(.vertical, 2)
     }
 
     private func reload() {
@@ -637,6 +667,124 @@ struct PetDetailView: View {
                 try await app.setPetLost(pet, lost: lost)
                 if let fresh = app.pets.first(where: { $0.id == pet.id }) { pet = fresh }
             } catch { self.error = errorText(error) }
+        }
+    }
+}
+
+/// Change a pet's photo, name and details.
+struct PetEditView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State var pet: Pet
+    var saved: (Pet) -> Void = { _ in }
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photo: Data?
+    @State private var weight = ""
+    @State private var hasBirthday = false
+    @State private var birthday = Date()
+    @State private var working = false
+    @State private var error: String?
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        VStack(spacing: 8) {
+                            Group {
+                                if let photo, let image = UIImage(data: photo) {
+                                    Image(uiImage: image).resizable().scaledToFill()
+                                        .frame(width: 110, height: 110).clipShape(Circle())
+                                } else {
+                                    PetAvatar(pet: pet, size: 110)
+                                }
+                            }
+                            Text("Change photo").font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                }
+                Section("Name") {
+                    TextField("Name", text: $pet.name)
+                    Picker("Kind", selection: $pet.kind) {
+                        Text("Dog").tag("dog")
+                        Text("Cat").tag("cat")
+                        Text("Something else").tag("other")
+                    }
+                }
+                Section("Details") {
+                    TextField("Breed", text: $pet.breed)
+                    TextField("Color and markings", text: $pet.color)
+                    TextField("Collar or tag", text: $pet.description)
+                    HStack {
+                        TextField(Format.usesMiles ? "Weight" : "Weight", text: $weight).keyboardType(.decimalPad)
+                        Text(Format.usesMiles ? "lb" : "kg").foregroundStyle(.secondary)
+                    }
+                    Picker("Boy or girl", selection: $pet.sex) {
+                        Text("Not set").tag("")
+                        Text("Boy").tag("male")
+                        Text("Girl").tag("female")
+                    }
+                    Toggle("Birthday", isOn: $hasBirthday.animation())
+                    if hasBirthday {
+                        DatePicker("Born", selection: $birthday, in: ...Date(), displayedComponents: .date)
+                    }
+                }
+                if let error { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
+            }
+            .settingsLook()
+            .navigationTitle("Edit \(pet.name.isEmpty ? "pet" : pet.name)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .fontWeight(.semibold)
+                        .disabled(working || pet.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear {
+                if let kg = pet.weightKg {
+                    weight = Format.usesMiles ? String(Int((kg / 0.453592).rounded())) : String(format: "%.1f", kg)
+                }
+                if let day = pet.birthday, let date = Self.dayFormat.date(from: day) {
+                    hasBirthday = true
+                    birthday = date
+                }
+            }
+            .onChange(of: photoItem) { _, item in
+                Task { photo = try? await item?.loadTransferable(type: Data.self) }
+            }
+        }
+    }
+
+    private func save() {
+        working = true
+        Task {
+            defer { working = false }
+            var draft = pet
+            draft.name = draft.name.trimmingCharacters(in: .whitespaces)
+            if let number = Double(weight.replacingOccurrences(of: ",", with: ".")) {
+                draft.weightKg = Format.usesMiles ? number * 0.453592 : number
+            } else if weight.isEmpty {
+                draft.weightKg = nil
+            }
+            draft.birthday = hasBirthday ? Self.dayFormat.string(from: birthday) : nil
+            do {
+                let result = try await app.savePet(draft, isNew: false, photo: photo)
+                saved(result)
+                dismiss()
+            } catch {
+                self.error = errorText(error)
+            }
         }
     }
 }

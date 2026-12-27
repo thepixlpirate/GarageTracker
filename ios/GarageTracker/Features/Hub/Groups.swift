@@ -181,7 +181,8 @@ struct AddPersonFlow: View {
 
     private var watchIntro: some View {
         VStack(spacing: 18) {
-            stepHeader("applewatch", "Keep up with \(firstName) on an Apple Watch", "No iPhone needed. A cellular Apple Watch with GarageTracker puts \(firstName) on your family map.")
+            watchArt("watch-intro")
+            pictureHeader("Keep up with \(firstName) on an Apple Watch", "No iPhone needed. A cellular Apple Watch with GarageTracker puts \(firstName) on your family map.")
             VStack(alignment: .leading, spacing: 14) {
                 pointRow("location.fill", "Their spot on the map, updated through the day")
                 pointRow("bell.badge.fill", "Arrive and leave alerts for your places")
@@ -197,9 +198,32 @@ struct AddPersonFlow: View {
         }
     }
 
+    /// The picture at the top of an Apple Watch step.
+    private func watchArt(_ name: String) -> some View {
+        Image(name)
+            .resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity)
+            .frame(height: 230)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// A step's big title and line under it, lined up on the left under a picture.
+    private func pictureHeader(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.rounded(24, .bold)).fixedSize(horizontal: false, vertical: true)
+            if !detail.isEmpty {
+                Text(detail).font(.rounded(15)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var watchInstall: some View {
         VStack(spacing: 18) {
-            stepHeader("arrow.down.app.fill", "First, put GarageTracker on the watch", "")
+            watchArt("watch-install")
+            pictureHeader("First, put GarageTracker on the watch", "")
             VStack(alignment: .leading, spacing: 14) {
                 pointRow("1.circle.fill", "On the watch, open the App Store and search for GarageTracker.")
                 pointRow("2.circle.fill", "Install it, then open it.")

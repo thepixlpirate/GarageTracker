@@ -795,8 +795,30 @@ private struct PlacesTab: View {
 struct PetAvatar: View {
     let pet: Pet
     var size: CGFloat = 44
+    @AppStorage(PetAvatar.versionKey) private var photoVersion = 0
+
+    static let versionKey = "petPhoto.version"
+    static func localPhoto(_ id: Int) -> URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("pet-\(id).jpg")
+    }
 
     var body: some View {
+        Group {
+            if pet.photoUrl == nil, let image = UIImage(contentsOfFile: Self.localPhoto(pet.id).path) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .id(photoVersion)
+            } else {
+                serverPhoto
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(pet.isLost ? Color.red : .white, lineWidth: pet.isLost ? 3 : 2))
+    }
+
+    private var serverPhoto: some View {
         ServerImage(path: pet.photoUrl) {
             ZStack {
                 Circle().fill(Color.brand.opacity(0.85).gradient)
@@ -804,9 +826,6 @@ struct PetAvatar: View {
                     .foregroundStyle(.white)
             }
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(pet.isLost ? Color.red : .white, lineWidth: pet.isLost ? 3 : 2))
     }
 }
 
