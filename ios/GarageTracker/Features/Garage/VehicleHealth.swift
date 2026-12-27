@@ -13,6 +13,7 @@ struct VehicleHealthView: View {
     @State private var confirmClear = false
     @State private var scanning = false
     @State private var lastScan: Date?
+    @State private var scanNote: String?
 
     private var drive: DriveService { app.drive }
     private var obd: OBDManager { app.drive.obd }
@@ -37,7 +38,7 @@ struct VehicleHealthView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Spacer()
-                    Label(live ? "OBD2 connected • Live" : obd.rememberedID != nil ? "Dongle not connected" : "No dongle yet",
+                    Label(scanning ? "Scanning…" : live ? "OBD2 connected • Live" : pillText,
                           systemImage: live ? "dot.radiowaves.left.and.right" : "cable.connector")
                         .font(.rounded(12, .medium))
                         .foregroundStyle(live ? Color.brand : .secondary)
@@ -64,16 +65,47 @@ struct VehicleHealthView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    if live { Button { Task { await rescan() } } label: { Label("Check for codes again", systemImage: "arrow.clockwise") } }
-                    if obd.rememberedID == nil && !obd.isSimulated {
+                    if live {
+                        Button { Task { await rescan() } } label: { Label("Scan again", systemImage: "arrow.clockwise") }
+                        if !codes.isEmpty {
+                            Button(role: .destructive) { confirmClear = true } label: { Label("Clear the codes", systemImage: "eraser") }
+                        }
+                    } else if obd.state == .connected, let dongle = obd.connectedID {
+                        // The dongle is talking to another vehicle.
+                        Button {
+                            drive.assign(dongle: dongle, to: car)
+                            Task { await rescan() }
+                        } label: { Label("Use the dongle in this vehicle", systemImage: "arrow.triangle.swap") }
+                    } else if obd.rememberedID != nil {
+                        Button {
+                            obd.wakeIfRemembered()
+                            note("Trying to connect. Turn the car on with the dongle plugged in.")
+                        } label: { Label("Connect now", systemImage: "antenna.radiowaves.left.and.right") }
+                    }
+                    if obd.rememberedID == nil && obd.state != .connected {
                         Button { pairing = true } label: { Label("Connect a dongle", systemImage: "plus.circle") }
                     }
                     if obd.rememberedID != nil && !obd.isSimulated {
                         Button(role: .destructive) { obd.forget() } label: { Label("Forget this dongle", systemImage: "xmark.circle") }
                     }
                 } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel("Dongle and scan options")
             }
         }
+        .overlay(alignment: .top) {
+            if let scanNote {
+                Label(scanNote, systemImage: "checkmark.circle.fill")
+                    .font(.rounded(14, .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .background(Color.brand, in: Capsule())
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+                    .padding(.top, 6)
+                    .padding(.horizontal, 20)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: scanNote)
         .sheet(isPresented: $pairing) { DonglePairingView() }
         .confirmationDialog("Clear the trouble codes?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear codes and turn off the light", role: .destructive) {
@@ -333,6 +365,22 @@ struct VehicleHealthView: View {
         lastScan = Date()
         scanning = false
         keepCodes()
+        let found = obd.codes.count
+        note(found == 0 ? "Scan done: no trouble codes" : "Scan done: found \(found) code\(found == 1 ? "" : "s")")
+    }
+
+    /// A short message at the top that goes away on its own.
+    private func note(_ text: String) {
+        scanNote = text
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if scanNote == text { scanNote = nil }
+        }
+    }
+
+    private var pillText: String {
+        if obd.state == .connected, let other = drive.activeCar, other.id != car.id { return "Dongle is in \(other.title)" }
+        return obd.rememberedID != nil ? "Dongle not connected" : "No dongle yet"
     }
 
     /// Save what the car reported, so the vehicle page shows the same.
