@@ -763,7 +763,6 @@ struct ServiceTimelineView: View {
     /// A day picked on the calendar (nil: every service).
     @State private var pickedDay: Date?
     @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
-    @State private var shareURL: URL?
 
     private var entries: [ServiceEntry] {
         let list = car.sortedServices.filter { entry in
@@ -859,16 +858,9 @@ struct ServiceTimelineView: View {
         .fontDesign(.default)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                if let shareURL {
-                    ShareLink(item: shareURL) { Image(systemName: "square.and.arrow.up") }
-                        .accessibilityLabel("Share, save or print all services")
-                }
                 Button { adding = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Log a service")
             }
-        }
-        .task(id: car.sortedServices.count) {
-            shareURL = ResalePDF.make(car: car, receipts: false)
         }
         .onAppear {
             // Open on the month of the latest service.
