@@ -28,7 +28,7 @@ struct WelcomeView: View {
                     .padding(.bottom, 26)
                     VStack(spacing: 6) {
                         Text("GarageTracker")
-                            .font(.rounded(34, .bold, design: .rounded))
+                            .font(.rounded(34, .bold))
                             .foregroundStyle(Color.navy)
                         Text("Your vehicles, drives, and family. On one map.")
                             .font(.rounded(20, .bold))
@@ -211,7 +211,7 @@ struct JoinCodeView: View {
             Text("It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
                 .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             TextField("ABCD-2345", text: $code)
-                .font(.rounded(28, .bold, design: .monospaced))
+                .font(.system(size: 28, weight: .bold, design: .monospaced))
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
