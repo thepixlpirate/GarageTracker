@@ -48,7 +48,6 @@ struct CarDetailView: View {
                     }
                     actions
                     dueCard
-                    tireCard
                     documentsStrip
                     tiles
                     healthCard
@@ -347,8 +346,8 @@ struct CarDetailView: View {
             if days != 0 {
                 Button {
                     TireChecks.markChecked(car.id)
-                    tireChecked = Date()
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    withAnimation(.snappy) { tireChecked = Date() }
                 } label: {
                     Text("Checked").font(.rounded(13, .bold))
                         .padding(.horizontal, 14).padding(.vertical, 9)
@@ -385,36 +384,71 @@ struct CarDetailView: View {
 
     // MARK: - What's due
 
+    /// Due in the next month: past due, within 30 days, or within about a
+    /// month of driving (going by how much this vehicle is driven).
+    private var dueSoon: [ReminderItem] {
+        let monthKm = monthlyDistance.map { Units.km(fromDisplay: $0) } ?? Units.km(fromDisplay: 1000)
+        return car.remindersByUrgency.filter { reminder in
+            guard reminder.enabled else { return false }
+            if reminder.isDue(odometerKm: car.odometerKm) { return true }
+            if let days = reminder.daysLeft(), days <= 30 { return true }
+            if let km = reminder.kmLeft(odometerKm: car.odometerKm), km <= monthKm { return true }
+            return false
+        }
+    }
+
+    /// Tire pressure is due a month after the last check (or never checked).
+    private var tiresDue: Bool {
+        guard let last = tireChecked ?? TireChecks.lastChecked(car.id) else { return true }
+        return Date().timeIntervalSince(last) >= 30 * 86400
+    }
+
     private var dueCard: some View {
-        let starred = car.remindersByUrgency.filter(\.starred)
-        let list = starred.isEmpty ? Array(car.remindersByUrgency.filter(\.enabled).prefix(3)) : starred
+        let list = dueSoon
+        let total = car.remindersByUrgency.filter(\.enabled).count
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("What's due").font(.rounded(16, .bold))
                 Spacer()
-                NavigationLink("All reminders (\(car.remindersByUrgency.filter(\.enabled).count))") { RemindersHubView(carID: car.id) }
+                NavigationLink("All reminders (\(total))") { RemindersHubView(carID: car.id) }
                     .font(.rounded(12, .bold))
             }
             .padding(.bottom, 10)
-            if list.isEmpty {
-                HStack {
-                    Text("Nothing due. Log a regular job, like an oil change, and the next one is tracked for you.")
-                        .font(.rounded(11)).foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .card()
-                Button { sheet = .reminder } label: { Label("Add a reminder", systemImage: "bell.badge") }
-                    .font(.rounded(12, .bold)).padding(.top, 8)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(list) { reminder in
-                        ReminderRow(car: car, reminder: reminder, edit: { sheet = .editReminder(reminder) },
-                                    log: { sheet = .log(reminder.code.isEmpty ? reminder.title : reminder.code) })
-                        if reminder.id != list.last?.id { Divider().padding(.leading, 74) }
+            if list.isEmpty && !tiresDue {
+                HStack(spacing: 12) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.rounded(20, .semibold))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 42, height: 42)
+                        .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("All caught up").font(.rounded(15, .semibold))
+                        Text(total == 0 ? "Log a regular job, like an oil change, and the next one is tracked for you."
+                                        : "Nothing is due in the next month.")
+                            .font(.rounded(12)).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 0)
                 }
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                .card(padding: 14, radius: 22)
+                if total == 0 {
+                    Button { sheet = .reminder } label: { Label("Add a reminder", systemImage: "bell.badge") }
+                        .font(.rounded(12, .bold)).padding(.top, 8)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    if !list.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(list) { reminder in
+                                ReminderRow(car: car, reminder: reminder, edit: { sheet = .editReminder(reminder) },
+                                            log: { sheet = .log(reminder.code.isEmpty ? reminder.title : reminder.code) })
+                                if reminder.id != list.last?.id { Divider().padding(.leading, 74) }
+                            }
+                        }
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                    }
+                    if tiresDue { tireCard.transition(.opacity.combined(with: .scale(scale: 0.95))) }
+                }
             }
         }
     }
@@ -502,7 +536,7 @@ struct CarDetailView: View {
             }
             .buttonStyle(.plain)
             VStack(spacing: 0) {
-                linkRow("fuelpump.fill", "Fuel", "\(car.sortedFuelings.count) fill-ups") { FuelLogView(carID: car.id) }
+                linkRow("fuelpump.fill", "Fuel Log", "\(car.sortedFuelings.count) fill-ups") { FuelLogView(carID: car.id) }
                 Divider().padding(.leading, 52)
                 linkRow("chart.bar.fill", "Cost analysis", "\(moneyShort(spent)) this year") { CostReportView(carID: car.id) }
                 Divider().padding(.leading, 52)

@@ -79,7 +79,7 @@ struct FuelLogView: View {
             .padding(16)
         }
         .background(Color.hubBackground)
-        .navigationTitle("Fuel")
+        .navigationTitle("Fuel Log")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.default)
         .toolbar {

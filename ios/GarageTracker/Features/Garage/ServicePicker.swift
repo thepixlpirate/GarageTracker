@@ -42,9 +42,9 @@ struct LogServiceSheet: View {
 
     private static let sections: [JobGroup] = [
         JobGroup(id: "routine", title: "ROUTINE MAINTENANCE", symbol: "bolt.fill", tint: .orange,
-                codes: ["air_filter", "cabin_air_filter", "wiper_blades", "battery", "spark_plugs", "state_inspection", "car_wash"]),
+                codes: ["fuel", "engine_oil_filter", "air_filter", "cabin_air_filter", "wiper_blades", "battery", "spark_plugs", "state_inspection", "car_wash"]),
         JobGroup(id: "brakes", title: "BRAKES & TIRES", symbol: "octagon.fill", tint: .red,
-                codes: ["brake_pads", "brake_fluid", "brake_inspection", "tire_replacement", "wheel_alignment"]),
+                codes: ["brake_pads", "brake_fluid", "brake_inspection", "tire_rotation", "tire_replacement", "wheel_alignment"]),
         JobGroup(id: "fluids", title: "FLUIDS & BELTS", symbol: "cylinder.split.1x2.fill", tint: .orange,
                 codes: ["coolant_service", "transmission_service", "power_steering_fluid", "differential_service", "timing_belt", "drive_belt", "hvac_service"]),
         JobGroup(id: "repairs", title: "REPAIRS & UPGRADES", symbol: "wrench.and.screwdriver.fill", tint: .gray,
@@ -114,9 +114,8 @@ struct LogServiceSheet: View {
                             }
                         }
                     }
-                    if filter == "all" || filter == "common" { quickActions }
                     if filter == "common" {
-                        grid(ServiceCatalog.quick.compactMap(ServiceCatalog.kind).filter { !["engine_oil_filter", "tire_rotation", "other_service"].contains($0.code) })
+                        grid(ServiceCatalog.quick.compactMap(ServiceCatalog.kind), fuel: true)
                     }
                     ForEach(Self.sections.filter { filter == "all" || filter == $0.id }) { section in
                         HStack(spacing: 6) {
@@ -124,7 +123,7 @@ struct LogServiceSheet: View {
                             Text(section.title).font(.rounded(14, .medium)).foregroundStyle(.secondary)
                         }
                         .padding(.top, 6)
-                        grid(section.codes.compactMap(ServiceCatalog.kind))
+                        grid(section.codes.compactMap(ServiceCatalog.kind), fuel: section.codes.contains("fuel"))
                         if section.id == "repairs" {
                             Button { withAnimation { document = true; detent = .large } } label: {
                                 HStack(spacing: 10) {
@@ -156,40 +155,20 @@ struct LogServiceSheet: View {
         .background(Color.hubBackground)
     }
 
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Quick Actions").font(.rounded(20, .semibold))
-            HStack(spacing: 8) {
-                quick("Fuel Up", "fuelpump.fill", "svc-fuel", Spend.Category.fuel.color) { withAnimation { fuel = true; detent = .large } }
-                quick("Oil Change", "drop.fill", "svc-engine_oil_filter", .orange) { withAnimation { picked = "engine_oil_filter"; detent = .large } }
-                quick("Tire Rotation", "arrow.triangle.2.circlepath", "svc-tire_rotation", .teal) { withAnimation { picked = "tire_rotation"; detent = .large } }
-                quick("+ Custom", "wrench.adjustable.fill", "svc-other_service", .purple) { withAnimation { picked = "other_service"; detent = .large } }
-            }
-        }
-        .padding(.top, 4)
-    }
-
-    private func quick(_ name: String, _ symbol: String, _ custom: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                GTIcon(name: custom, symbol: symbol, size: 26)
-                    .foregroundStyle(Color.brand)
-                    .frame(width: 48, height: 48)
-                Text(name).font(.rounded(13, .medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity).frame(height: 96)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.1), lineWidth: 1))
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel(name)
-    }
-
-    private func grid(_ kinds: [ServiceCatalog.Kind]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(kinds) { kind in
-                tile(name: kind.name, symbol: kind.symbol, color: tint(kind.code), custom: "svc-\(kind.code)") {
-                    withAnimation { picked = kind.code; detent = .large }
+    /// Jobs in A to Z order. "Fuel up" (a fill-up, not a job) joins in when asked.
+    private func grid(_ kinds: [ServiceCatalog.Kind], fuel: Bool = false) -> some View {
+        let entries: [(id: String, name: String)] = (kinds.map { ($0.code, $0.name) } + (fuel ? [("fuel", "Fuel up")] : []))
+            .sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(entries, id: \.id) { entry in
+                if entry.id == "fuel" {
+                    tile(name: "Fuel up", symbol: "fuelpump.fill", color: Color.brand, custom: "svc-fuel") {
+                        withAnimation { self.fuel = true; detent = .large }
+                    }
+                } else if let kind = kinds.first(where: { $0.code == entry.id }) {
+                    tile(name: kind.name, symbol: kind.symbol, color: tint(kind.code), custom: "svc-\(kind.code)") {
+                        withAnimation { picked = kind.code; detent = .large }
+                    }
                 }
             }
         }

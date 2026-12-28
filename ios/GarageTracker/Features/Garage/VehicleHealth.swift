@@ -269,7 +269,7 @@ struct VehicleHealthView: View {
                 HStack {
                     Text("Odometer (from the car)").font(.rounded(14)).foregroundStyle(.secondary)
                     Spacer()
-                    Text(Format.distance(km: odo)).font(.rounded(13, .semibold))
+                    Text(Format.distance(km: max(odo, car.odometerKm))).font(.rounded(13, .semibold))
                         .padding(.horizontal, 8).frame(height: 24)
                         .background(Color.primary.opacity(0.08), in: Capsule())
                 }

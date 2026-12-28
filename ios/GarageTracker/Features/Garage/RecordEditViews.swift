@@ -298,13 +298,6 @@ struct ReminderEditView: View {
                     }
                     .formCard()
 
-                    Toggle(isOn: $starred) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Show on vehicle page").font(.rounded(17))
-                            Text("Pinned to the vehicle's page when due or coming up").font(.rounded(13)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .formCard()
 
                     if let item {
                         Button {

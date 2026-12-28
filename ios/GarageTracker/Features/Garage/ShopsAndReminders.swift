@@ -467,14 +467,6 @@ struct ReminderRow: View {
                     .foregroundStyle(status.color)
                     .buttonStyle(.plain)
             }
-            Button {
-                reminder.starred.toggle()
-                try? context.save()
-            } label: {
-                Image(systemName: reminder.starred ? "star.fill" : "star").foregroundStyle(reminder.starred ? Color.brandSky : .secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(reminder.starred ? "Unstar" : "Star")
             Toggle("", isOn: Binding(get: { reminder.enabled }, set: { on in
                 reminder.enabled = on
                 if on { Notifier.schedule(reminder) } else { Notifier.cancel(reminder) }
