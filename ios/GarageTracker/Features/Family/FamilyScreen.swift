@@ -899,13 +899,7 @@ struct PlaceEditView: View {
         }.prefix(8))
     }
 
-    private func shortSize(_ meters: Int) -> String {
-        if Units.miles {
-            let feet = Double(meters) * 3.28084 * 2
-            return feet >= 2_640 ? String(format: "%.1f mi", feet / 5_280) : "\(Int((feet / 250).rounded() * 250).formatted()) ft"
-        }
-        return meters * 2 >= 1_000 ? String(format: "%.1f km", Double(meters * 2) / 1_000) : "\(meters * 2) m"
-    }
+    private func shortSize(_ meters: Int) -> String { PlacesTab.across(meters) }
 
     private func find() async {
         let text = search.trimmingCharacters(in: .whitespaces)

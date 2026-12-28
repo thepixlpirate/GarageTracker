@@ -820,13 +820,22 @@ private struct PlacesTab: View {
     }
 
     private func line(_ place: Place) -> String {
-        var parts = ["\(PlacesTab.size(place.radiusM)) around"]
+        var parts = ["\(PlacesTab.across(place.radiusM)) across"]
         if mutedNames.contains(place.name.lowercased()) { parts.append("Muted for you") }
         else if !place.notify { parts.append("No alerts") } else if let schedule = place.scheduleText { parts.append(schedule) } else { parts.append("Arrive and leave alerts") }
         return parts.joined(separator: " · ")
     }
 
     /// Small circles read better in feet (or meters) than "0 mi".
+    /// The fence's width, worded the same as in the place editor ("1,000 ft").
+    static func across(_ radiusM: Int) -> String {
+        if Units.miles {
+            let feet = Double(radiusM) * 3.28084 * 2
+            return feet >= 2_640 ? String(format: "%.1f mi", feet / 5_280) : "\(Int((feet / 250).rounded() * 250).formatted()) ft"
+        }
+        return radiusM * 2 >= 1_000 ? String(format: "%.1f km", Double(radiusM * 2) / 1_000) : "\(radiusM * 2) m"
+    }
+
     static func size(_ meters: Int) -> String {
         if Format.usesMiles {
             let feet = Double(meters) * 3.28084

@@ -374,6 +374,7 @@ struct PetDetailView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             List {
                 Section {
                     VStack(spacing: 8) {
@@ -385,6 +386,7 @@ struct PetDetailView: View {
                     .padding(.top, 14)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                    .id("petTop")
                 }
 
                 Section {
@@ -409,7 +411,7 @@ struct PetDetailView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 18).padding(.vertical, 15)
                                 .background(Color.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.red.opacity(0.35), lineWidth: 1.5))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.red.opacity(0.35), lineWidth: 1.5))
                                 .shadow(color: .red.opacity(0.15), radius: 10, y: 3)
                         }
                         .buttonStyle(.plain)
@@ -486,7 +488,7 @@ struct PetDetailView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 15)
                                 .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.brand.opacity(0.3), lineWidth: 1.5))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.brand.opacity(0.3), lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
                         Button { confirmDelete = true } label: {
@@ -496,7 +498,7 @@ struct PetDetailView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 15)
                                 .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.red.opacity(0.3), lineWidth: 1.5))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.red.opacity(0.3), lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
                     }
@@ -506,6 +508,11 @@ struct PetDetailView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+            .onAppear {
+                // Always open at the top, with the photo in full view.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { proxy.scrollTo("petTop", anchor: .top) }
+            }
+            }
             .background(Color.hubBackground)
             .fontDesign(.rounded)
             .navigationTitle("Pet profile")

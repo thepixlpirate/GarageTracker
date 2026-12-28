@@ -50,7 +50,7 @@ struct GarageScreen: View {
                     }
                     if !cars.isEmpty {
                         HStack(spacing: 10) {
-                            shortcut("Fuel", "fuelpump.fill", Spend.Category.fuel.color, .fuel)
+                            shortcut("Fuel Log", "fuelpump.fill", Color.brandDeep, .fuel)
                             shortcut("Shops", "wrench.and.screwdriver.fill", Color.brandDeep, .shops)
                         }
                     }
