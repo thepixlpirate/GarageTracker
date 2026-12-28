@@ -281,6 +281,18 @@ struct HubPanel<Accessory: View>: View {
                             .padding(.top, 8)
                             .frame(maxWidth: .infinity)
                         HStack(alignment: .center, spacing: 10) {
+                            // Their photo: tap it for their drives.
+                            Button { drivingFor = person.driver } label: {
+                                PersonAvatar(driver: person.driver, size: 46, ring: .clear)
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if Date().timeIntervalSince(person.timestamp) < 15 * 60 {
+                                            Circle().fill(Color.green).frame(width: 13, height: 13)
+                                                .overlay(Circle().stroke(Color.hubBackground, lineWidth: 2.5))
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(person.driver.name)'s drives")
                             Text(person.driver.name)
                                 .font(.rounded(26, .bold))
                                 .lineLimit(1)
