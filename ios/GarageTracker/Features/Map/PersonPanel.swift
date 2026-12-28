@@ -19,6 +19,7 @@ struct PersonPanelContent: View {
     @State private var loaded = false
     @State private var lookingAt: Place?
     @State private var savingHere: Place?
+    @State private var showingHere = false
     @State private var placeAlertsVersion = 0
     @State private var lookVersion = 0
 
@@ -176,6 +177,21 @@ struct PersonPanelContent: View {
         }
         .card()
         .contentShape(Rectangle())
+        // A tap (not a scroll) opens the location page; the picture has its own button.
+        .onTapGesture { if !isDriving { showingHere = true } }
+        .sheet(isPresented: $showingHere) {
+            let stop = currentStop ?? HistoryDay.Stop(latitude: person.latitude, longitude: person.longitude,
+                                                      startedAt: person.timestamp, endedAt: Date(), placeName: person.atPlace)
+            StopDetailSheet(stop: stop, isNow: true, who: person.driver.firstName,
+                            name: stop.placeName ?? address ?? "this spot",
+                            length: PersonMarker.length(from: stop.startedAt, to: Date()),
+                            times: "Since \(stop.startedAt.formatted(date: .omitted, time: .shortened))",
+                            place: savedPlaceHere, personId: person.driver.userId) {
+                showingHere = false
+                saveHere()
+            }
+            .presentationDetents([.large])
+        }
         .contextMenu {
             if canSaveHere {
                 Button { saveHere() } label: { Label("Save this spot as a place", systemImage: "mappin.and.ellipse") }
