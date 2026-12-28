@@ -374,19 +374,26 @@ struct PetDetailView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
             List {
                 Section {
                     VStack(spacing: 8) {
+                        // Our own top bar, so nothing can slide under a navigation bar.
+                        HStack {
+                            Spacer()
+                            Button("Done") { dismiss() }
+                                .font(.rounded(16, .semibold))
+                                .padding(.horizontal, 16).frame(height: 36)
+                                .background(Color.card, in: Capsule())
+                                .buttonStyle(.plain)
+                        }
                         PetAvatar(pet: pet, size: 120)
                             .shadow(color: Color.brand.opacity(0.3), radius: 14, y: 6)
                         Text(pet.name).font(.rounded(28, .bold))
                         Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
-                    .padding(.top, 14)
+                    .padding(.top, 6)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
-                    .id("petTop")
                 }
 
                 Section {
@@ -508,18 +515,10 @@ struct PetDetailView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .onAppear {
-                // Always open at the top, with the photo in full view.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { proxy.scrollTo("petTop", anchor: .top) }
-            }
-            }
+            .contentMargins(.top, 12, for: .scrollContent)
             .background(Color.hubBackground)
             .fontDesign(.rounded)
-            .navigationTitle("Pet profile")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 routines = await app.routines(for: pet)
                 if let lat = pet.lostLatitude, let lon = pet.lostLongitude {
