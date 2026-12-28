@@ -168,7 +168,7 @@ final class DriveService {
             car.fuelUpdated = Date()
             if fuel < 15 && !warnedLowFuel && !obd.isSimulated {
                 warnedLowFuel = true
-                Notifier.now(id: "fuel-\(car.id)", title: "Low fuel", body: "\(car.title) is down to \(Int(fuel))%.", sound: AlertSounds.sound(for: .carCare))
+                Notifier.now(id: "fuel-\(car.id)", title: "Low fuel", body: "\(car.title) is down to \(Int(fuel))%.", sound: AlertSounds.sound(for: .other))
             }
         }
         if let volts = live.volts { car.batteryVolts = volts }
@@ -389,7 +389,7 @@ enum Notifier {
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = (reminder.car?.title).map { "Due today for \($0)" } ?? "Due today"
-        content.sound = AlertSounds.sound(for: .carCare)
+        content.sound = AlertSounds.sound(for: .other)
         var parts = Calendar.current.dateComponents([.year, .month, .day], from: due)
         parts.hour = 9
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)

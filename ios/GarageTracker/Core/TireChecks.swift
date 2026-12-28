@@ -62,7 +62,7 @@ enum TireChecks {
         Notifier.now(id: "tires-cold-\(Int(Date().timeIntervalSince1970 / 86400))",
                      title: "Cold night ahead: check your tires",
                      body: "It's dropping to about \(shown). Tires lose pressure in the cold, so give them a quick check.",
-                     sound: AlertSounds.sound(for: .carCare))
+                     sound: AlertSounds.sound(for: .other))
     }
 }
 

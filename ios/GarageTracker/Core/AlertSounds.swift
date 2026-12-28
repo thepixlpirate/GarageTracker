@@ -15,7 +15,7 @@ enum AlertSounds {
     }
 
     enum Kind: String, CaseIterable, Identifiable {
-        case sos, crash, places, lowBattery, ring, speeding, drives, pets, weather, carCare, other
+        case sos, crash, places, lowBattery, ring, speeding, other
         var id: String { rawValue }
 
         var title: String {
@@ -26,10 +26,6 @@ enum AlertSounds {
             case .lowBattery: return "Low battery"
             case .ring: return "Ring phone"
             case .speeding: return "Speeding"
-            case .drives: return "Completed drives"
-            case .pets: return "Lost pets and items"
-            case .weather: return "Severe weather"
-            case .carCare: return "Car care reminders"
             case .other: return "Everything else"
             }
         }
@@ -42,10 +38,6 @@ enum AlertSounds {
             case .lowBattery: return "battery.25percent"
             case .ring: return "iphone.radiowaves.left.and.right"
             case .speeding: return "gauge.with.dots.needle.67percent"
-            case .drives: return "car.fill"
-            case .pets: return "pawprint.fill"
-            case .weather: return "cloud.bolt.rain.fill"
-            case .carCare: return "wrench.and.screwdriver.fill"
             case .other: return "bell.fill"
             }
         }
@@ -58,18 +50,21 @@ enum AlertSounds {
             case .sos: return "gt-siren.wav"
             case .crash: return "gt-urgent-alarm.wav"
             case .places: return "gt-chime.wav"
-            case .lowBattery: return "low-battery.wav"
+            case .lowBattery: return "gt-power-down.wav"
             case .ring: return "gt-radar.wav"
-            case .speeding: return "gt-double-beep.wav"
-            case .drives: return "gt-marimba.wav"
-            case .pets: return "gt-bell.wav"
-            case .weather: return "gt-tri-tone.wav"
-            case .carCare: return "gt-glass.wav"
+            case .speeding: return "gt-rapid-beeps.wav"
             case .other: return "default"
             }
         }
 
-        var choices: [Sound] { (isCritical ? AlertSounds.urgent : AlertSounds.gentle) + [AlertSounds.systemDefault] }
+        var choices: [Sound] {
+            switch self {
+            case .sos, .crash: return AlertSounds.urgent + [AlertSounds.systemDefault]
+            case .lowBattery: return AlertSounds.falling + [AlertSounds.systemDefault]
+            case .speeding: return AlertSounds.fast + [AlertSounds.systemDefault]
+            default: return AlertSounds.gentle + [AlertSounds.systemDefault]
+            }
+        }
 
         /// The alert kind for an activity item's category.
         static func forCategory(_ category: String) -> Kind {
@@ -78,9 +73,6 @@ enum AlertSounds {
             case "low_battery": return .lowBattery
             case "ring": return .ring
             case "speeding": return .speeding
-            case "drives": return .drives
-            case "pets": return .pets
-            case "weather": return .weather
             case "safety": return .sos
             default: return .other
             }
@@ -113,7 +105,32 @@ enum AlertSounds {
         Sound(id: "gt-pop.wav", name: "Pop"),
         Sound(id: "gt-tri-tone.wav", name: "Tri-tone"),
         Sound(id: "gt-bubble.wav", name: "Bubble"),
+    ]
+
+    /// Low battery: sounds that fall, like something running down.
+    static let falling: [Sound] = [
+        Sound(id: "gt-power-down.wav", name: "Power down"),
+        Sound(id: "gt-falling-chime.wav", name: "Falling chime"),
+        Sound(id: "gt-slide-down.wav", name: "Slide down"),
+        Sound(id: "gt-fading-beeps.wav", name: "Fading beeps"),
+        Sound(id: "gt-deflate.wav", name: "Deflate"),
+        Sound(id: "gt-drop.wav", name: "Drop"),
+        Sound(id: "gt-wind-down.wav", name: "Wind down"),
+        Sound(id: "gt-sinking.wav", name: "Sinking"),
         Sound(id: "low-battery.wav", name: "Battery chime"),
+    ]
+
+    /// Speeding: quick, hurried sounds.
+    static let fast: [Sound] = [
+        Sound(id: "gt-rapid-beeps.wav", name: "Rapid beeps"),
+        Sound(id: "gt-quick-triple.wav", name: "Quick triple"),
+        Sound(id: "gt-racing-pulse.wav", name: "Racing pulse"),
+        Sound(id: "gt-zip.wav", name: "Zip"),
+        Sound(id: "gt-trill.wav", name: "Trill"),
+        Sound(id: "gt-fast-tick.wav", name: "Fast tick"),
+        Sound(id: "gt-warble.wav", name: "Warble"),
+        Sound(id: "gt-quick-alarm.wav", name: "Quick alarm"),
+        Sound(id: "gt-double-beep.wav", name: "Double beep"),
     ]
 
     // MARK: Choices
@@ -132,7 +149,7 @@ enum AlertSounds {
     }
 
     static func name(of id: String) -> String {
-        if let sound = (urgent + gentle + [systemDefault]).first(where: { $0.id == id }) { return sound.name }
+        if let sound = (urgent + gentle + falling + fast + [systemDefault]).first(where: { $0.id == id }) { return sound.name }
         return customName(id)
     }
 
