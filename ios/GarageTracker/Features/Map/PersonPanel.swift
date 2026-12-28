@@ -116,9 +116,6 @@ struct PersonPanelContent: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
                     Text(headline).font(.rounded(20, .bold)).lineLimit(2)
-                    if Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow {
-                        Circle().fill(Color.green).frame(width: 9, height: 9)
-                    }
                 }
                 if let since = currentStop?.startedAt, !isDriving {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -417,6 +414,10 @@ struct StopDetailSheet: View {
     @State private var address: String?
     @State private var editingLook = false
     @State private var lookVersion = 0
+    @State private var streetView: MKLookAroundScene?
+    @State private var mapSettings = false
+    @AppStorage("map.look") private var look = MapLook.standard.rawValue
+    @AppStorage("map.businesses") private var businesses = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -438,9 +439,19 @@ struct StopDetailSheet: View {
                     }
                 }
             }
-            .mapStyle(.standard(pointsOfInterest: .all))
+            .mapStyle((MapLook(rawValue: look) ?? .standard).style(details: businesses))
             .ignoresSafeArea()
 
+            VStack(alignment: .leading, spacing: 10) {
+            // Street view (where there is one), just above the card.
+            if let streetView {
+                LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
+                    .frame(width: 108, height: 75)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
+                    .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                    .padding(.leading, 14)
+            }
             VStack(alignment: .leading, spacing: 10) {
                 Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(23, .bold))
                 HStack(alignment: .center, spacing: 12) {
@@ -471,6 +482,20 @@ struct StopDetailSheet: View {
             .padding(18)
             .background(Color.hubBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
             .padding(10)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { mapSettings = true } label: {
+                Image(systemName: "square.3.layers.3d").font(.rounded(17, .semibold))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Map type and details")
+            .padding(13)
+        }
+        .sheet(isPresented: $mapSettings) {
+            MapTypeSheet(center: stop.coordinate).presentationDetents([.medium, .large])
         }
         .overlay(alignment: .topLeading) {
             Button { dismiss() } label: {
@@ -483,6 +508,9 @@ struct StopDetailSheet: View {
         .fontDesign(.default)
         .task {
             address = await SafetyCenter.addressLine(for: CLLocation(latitude: stop.latitude, longitude: stop.longitude))
+        }
+        .task {
+            streetView = try? await MKLookAroundSceneRequest(coordinate: stop.coordinate).scene
         }
         .sheet(isPresented: $editingLook) {
             if let place { PlaceLookPicker(place: place, personId: personId, personName: who.isEmpty ? nil : who) { lookVersion += 1 } }

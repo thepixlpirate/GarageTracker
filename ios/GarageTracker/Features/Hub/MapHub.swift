@@ -284,12 +284,6 @@ struct HubPanel<Accessory: View>: View {
                             // Their photo: tap it for their drives.
                             Button { drivingFor = person.driver } label: {
                                 PersonAvatar(driver: person.driver, size: 46, ring: .clear)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if Date().timeIntervalSince(person.timestamp) < 15 * 60 {
-                                            Circle().fill(Color.green).frame(width: 13, height: 13)
-                                                .overlay(Circle().stroke(Color.hubBackground, lineWidth: 2.5))
-                                        }
-                                    }
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(person.driver.name)'s drives")
@@ -654,9 +648,9 @@ private struct ItemsTab: View {
             } label: {
                 HubRow(title: item.name, subtitle: itemLine(item)) {
                     GTIcon(name: "item-\(item.icon)", symbol: item.symbol, size: 22)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.brand)
                         .frame(width: 43, height: 43)
-                        .background(Color.brandDeep.gradient, in: Circle())
+                        .background(Color.brand.opacity(0.14), in: Circle())
                 }
             }
             .buttonStyle(.plain)

@@ -46,7 +46,9 @@ enum DemoData {
         .init(latitude: 39.7760, longitude: -86.1520),
     ]
 
-    static func live(at now: Date = Date()) -> LiveResponse {
+    static func live(at now: Date = Date(), myName: String? = nil) -> LiveResponse {
+        let alex = Driver(userId: 1, name: (myName?.isEmpty == false ? myName! : Self.alex.name),
+                          avatarUrl: nil, markerColor: Self.alex.markerColor, seenAt: Self.alex.seenAt)
         // Where the truck is on its loop, every ~4 minutes round.
         let t = now.timeIntervalSince1970.truncatingRemainder(dividingBy: 240) / 240
         let leg = Double(route.count) * t

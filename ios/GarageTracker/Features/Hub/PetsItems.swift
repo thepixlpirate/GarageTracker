@@ -382,6 +382,7 @@ struct PetDetailView: View {
                         Text(pet.name).font(.rounded(28, .bold))
                         Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
+                    .padding(.top, 14)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }

@@ -309,7 +309,7 @@ final class AppModel {
         drive.attach(demoStore.mainContext, demo: true)
         profile = DemoData.profile
         vehicles = DemoData.vehicles
-        live = DemoData.live()
+        live = demoLive()
         lastRefresh = Date()
         refreshError = nil
         phase = .ready
@@ -424,7 +424,7 @@ final class AppModel {
     func refresh() async {
         await safety.refresh()
         if isDemo {
-            live = DemoData.live()
+            live = demoLive()
             if places.isEmpty { places = demoPlaces }
             lastRefresh = Date()
             return
@@ -584,6 +584,7 @@ final class AppModel {
         guard !clean.isEmpty else { return }
         if isDemo {
             profile?.name = clean
+            live = demoLive()
             return
         }
         if usesCloud {
@@ -719,16 +720,20 @@ final class AppModel {
     var isFamilyAdmin: Bool { isDemo || (profile?.isAdmin ?? false) }
 
     @ObservationIgnored private var demoCircles: [CircleInfo] = [
-        CircleInfo(id: 1, name: "Family", members: [CircleMember(userId: 1, name: "Alex Rivera"), CircleMember(userId: 2, name: "Sam Rivera"), CircleMember(userId: 3, name: "Jordan Rivera")]),
+        CircleInfo(id: 1, name: "Family", members: [CircleMember(userId: 1, name: DemoData.alex.name), CircleMember(userId: 2, name: "Sam Rivera"), CircleMember(userId: 3, name: "Jordan Rivera")]),
     ]
     @ObservationIgnored private var demoAlerts = FamilyAlertSettings(speedAlertKmh: 0, notifySafetyAlerts: true, notifyLowBattery: true)
     private var demoPlaces: [Place] {
         DemoData.places
     }
     @ObservationIgnored private var demoRemoved: Set<Int> = []
+    /// The demo family, with you shown by the name in your profile.
+    private func demoLive() -> LiveResponse {
+        DemoData.live(myName: profile?.name)
+    }
     private var demoMembers: [FamilyMember] {
         [
-            FamilyMember(userId: 1, name: "Alex Rivera", avatarUrl: nil, isAdmin: true, isYou: true, shareLocation: true, phones: 1),
+            FamilyMember(userId: 1, name: profile?.name ?? "Alex Rivera", avatarUrl: nil, isAdmin: true, isYou: true, shareLocation: true, phones: 1),
             FamilyMember(userId: 2, name: "Sam Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 1),
             FamilyMember(userId: 3, name: "Jordan Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 0),
         ].filter { !demoRemoved.contains($0.userId) }
@@ -1389,7 +1394,14 @@ final class AppModel {
     }
 
     func circles() async -> [CircleInfo] {
-        if isDemo { return demoCircles }
+        if isDemo {
+            // You show up by the name in your profile.
+            let me = profile?.name ?? DemoData.alex.name
+            return demoCircles.map { c in
+                CircleInfo(id: c.id, name: c.name, members: c.members.map { $0.userId == 1 ? CircleMember(userId: 1, name: me) : $0 },
+                           sharing: c.sharing, endsAt: c.endsAt)
+            }
+        }
         guard let client else { return cloud.circles() }
         return (try? await client.get("/api/circles")) ?? []
     }
