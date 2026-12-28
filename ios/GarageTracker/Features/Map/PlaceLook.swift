@@ -213,6 +213,9 @@ struct PlaceLookPicker: View {
     @State private var group = PlaceLook.groups[0].id
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photo: UIImage?
+    /// Picked from someone's card: use it for the place everywhere (on), or
+    /// just on that person's card (off).
+    @State private var forEveryone = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -234,8 +237,21 @@ struct PlaceLookPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Choose how \(place.name.isEmpty ? "this place" : place.name) looks").font(.sentient(23, .bold))
-                    Text(personName.map { "Just for \($0)'s \(place.name.isEmpty ? "place" : place.name), and only on this phone. Everyone picks their own." }
-                         ?? "Only on this phone. Everyone in your group picks their own.")
+                    if let personName {
+                        Toggle(isOn: $forEveryone) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Use it everywhere").font(.rounded(15, .semibold))
+                                Text(forEveryone
+                                     ? "\(place.name.isEmpty ? "This place" : place.name) looks like this in Places and on everyone's card."
+                                     : "Only on \(personName)'s card. \(place.name.isEmpty ? "The place" : place.name) keeps its own look everywhere else.")
+                                    .font(.rounded(12)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .tint(Color.brand)
+                        .padding(12)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    Text("Pictures are kept on this phone. Everyone in your group picks their own.")
                         .font(.rounded(13)).foregroundStyle(.secondary)
                     let options = PlaceLook.groups.first { $0.id == group }?.options ?? []
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
@@ -274,8 +290,22 @@ struct PlaceLookPicker: View {
                         groupButton("Mine", "photo")
                     }
                     Button("Save this look") {
-                        UserDefaults.standard.set(choice, forKey: PlaceLook.key(place.id, person: personId))
-                        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
+                        let defaults = UserDefaults.standard
+                        if let personId, forEveryone {
+                            // The place's own look, and this person no longer differs from it.
+                            defaults.set(choice, forKey: PlaceLook.key(place.id))
+                            defaults.removeObject(forKey: PlaceLook.key(place.id, person: personId))
+                            if choice == "photo" {
+                                let mine = PlaceLook.photoFile(place.id, person: personId), shared = PlaceLook.photoFile(place.id)
+                                if FileManager.default.fileExists(atPath: mine.path) {
+                                    try? FileManager.default.removeItem(at: shared)
+                                    try? FileManager.default.moveItem(at: mine, to: shared)
+                                }
+                            }
+                        } else {
+                            defaults.set(choice, forKey: PlaceLook.key(place.id, person: personId))
+                        }
+                        defaults.set(defaults.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
                         saved()
                         dismiss()
                     }
@@ -289,6 +319,8 @@ struct PlaceLookPicker: View {
         .fontDesign(.default)
         .onAppear {
             choice = PlaceLook.current(place, person: personId)
+            // Already set just for this person: keep it that way unless they switch.
+            forEveryone = PlaceLook.owner(place, person: personId) == nil
             photo = UIImage(contentsOfFile: PlaceLook.photoFile(place.id, person: PlaceLook.owner(place, person: personId) ?? personId).path)
             if choice.hasPrefix("placeart-3d-") { group = "3D" }
             else if choice == "photo" || choice.hasPrefix("placeart-") { group = "Mine" }

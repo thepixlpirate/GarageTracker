@@ -453,6 +453,8 @@ struct PlaceEditView: View {
     @State private var place: Place
     @State private var camera: MapCameraPosition
     @State private var center: CLLocationCoordinate2D?
+    /// The street address where the pin is.
+    @State private var pinAddress: String?
     @State private var working = false
     @State private var error: String?
     @State private var confirmDelete = false
@@ -747,6 +749,19 @@ struct PlaceEditView: View {
                     }
                 }
                 .padding(8)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "mappin.circle.fill").foregroundStyle(Color.brand)
+                Text(pinAddress ?? "Finding the address…")
+                    .font(.rounded(15, .semibold))
+                    .foregroundStyle(pinAddress == nil ? .secondary : .primary)
+            }
+            .task(id: center.map { "\(($0.latitude * 5000).rounded()),\(($0.longitude * 5000).rounded())" } ?? "") {
+                // Look the address up once the map settles.
+                guard let center else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                pinAddress = await SafetyCenter.addressLine(for: CLLocation(latitude: center.latitude, longitude: center.longitude))
             }
             Text("Move the map to adjust the pin. Anyone inside the circle counts as at this place.")
                 .font(.rounded(13)).foregroundStyle(.secondary)
