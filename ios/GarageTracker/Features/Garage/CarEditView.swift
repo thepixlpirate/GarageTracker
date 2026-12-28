@@ -103,7 +103,7 @@ struct CarEditView: View {
                                 TextField("17-character VIN", text: $vin)
                                     .textInputAutocapitalization(.characters)
                                     .autocorrectionDisabled()
-                                    .font(.system(size: 16).monospaced())
+                                    .font(.rounded(16))
                             }
                             if VINScannerView.isAvailable {
                                 Button { scanning = true } label: {

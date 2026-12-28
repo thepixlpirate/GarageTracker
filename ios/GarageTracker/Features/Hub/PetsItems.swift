@@ -1012,7 +1012,7 @@ struct TrackItemChooser: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             HStack {
-                Text(value).font(.system(.body, design: .monospaced)).textSelection(.enabled).lineLimit(2)
+                Text(value).font(.rounded(17)).textSelection(.enabled).lineLimit(2)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = value

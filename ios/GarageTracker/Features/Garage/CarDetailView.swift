@@ -940,7 +940,7 @@ struct OdometerDigits: View {
             ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
                 if ch.isNumber {
                     Text(String(ch))
-                        .font(.system(size: 26, weight: .semibold, design: .monospaced))
+                        .font(.rounded(26, .semibold))
                         .frame(width: 20, height: 36)
                         .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 1))

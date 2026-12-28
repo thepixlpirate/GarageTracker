@@ -11,6 +11,7 @@ struct GarageTrackerWatchApp: App {
         WindowGroup {
             WatchRoot()
                 .environment(family)
+                .font(.garage(16))
                 .tint(Color.gtBlue)
         }
     }
@@ -47,34 +48,34 @@ struct WatchJoinView: View {
                         .padding(6)
                         .background(.white, in: RoundedRectangle(cornerRadius: 12))
                     Text("On the family iPhone: Add a person › Use an Apple Watch, then scan this.")
-                        .font(.footnote)
+                        .font(.garage(13, relativeTo: .footnote))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                     Button("Cancel") { family.phase = .start }
-                        .font(.footnote)
+                        .font(.garage(13, relativeTo: .footnote))
                 }
             }
             .task { await family.waitForInvite() }
         case .joining:
             VStack(spacing: 10) {
                 ProgressView()
-                Text("Joining your family…").font(.footnote)
+                Text("Joining your family…").font(.garage(13, relativeTo: .footnote))
             }
         default:
             ScrollView {
                 VStack(spacing: 10) {
                     Image(systemName: "person.3.fill")
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.garage(26, .semibold))
                         .foregroundStyle(Color.gtBlue)
                         .frame(width: 56, height: 56)
                         .background(Color.gtBlue.opacity(0.18), in: Circle())
-                    Text("GarageTracker").font(.headline)
+                    Text("GarageTracker").font(.garage(17, .semibold, relativeTo: .headline))
                     Text("Share where you are with your family, right from your wrist.")
-                        .font(.footnote)
+                        .font(.garage(13, relativeTo: .footnote))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     if let problem = family.problem {
-                        Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
+                        Text(problem).font(.garage(13, .semibold, relativeTo: .footnote)).foregroundStyle(.red).multilineTextAlignment(.center)
                     }
                     Button("Join a family") { family.phase = .showingCode }
                         .buttonStyle(.borderedProminent)
@@ -149,7 +150,7 @@ struct WatchAvatar: View {
 
     var body: some View {
         Text(person.initials)
-            .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+            .font(.garage(size * 0.38, .bold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(person.isMe ? Color.gtBlue : Color.gtNavy, in: Circle())
@@ -165,7 +166,7 @@ struct WatchPeoplePage: View {
         List {
             if family.people.isEmpty {
                 Text("Your family shows up here once they share where they are.")
-                    .font(.footnote)
+                    .font(.garage(13, relativeTo: .footnote))
                     .foregroundStyle(.secondary)
             }
             ForEach(family.people) { person in
@@ -175,8 +176,8 @@ struct WatchPeoplePage: View {
                     HStack(spacing: 8) {
                         WatchAvatar(person: person, size: 30)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(person.isMe ? "\(person.firstName) (you)" : person.firstName).font(.headline)
-                            Text(person.whereText).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                            Text(person.isMe ? "\(person.firstName) (you)" : person.firstName).font(.garage(17, .semibold, relativeTo: .headline))
+                            Text(person.whereText).font(.garage(11, relativeTo: .caption2)).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
                 }
@@ -197,11 +198,11 @@ struct WatchPersonPage: View {
                 }
                 .frame(height: 110)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(person.name).font(.headline)
-                Text(person.whereText).font(.footnote).foregroundStyle(.secondary)
+                Text(person.name).font(.garage(17, .semibold, relativeTo: .headline))
+                Text(person.whereText).font(.garage(13, relativeTo: .footnote)).foregroundStyle(.secondary)
                 if let battery = person.battery {
                     Label("\(Int(battery))% battery", systemImage: battery < 20 ? "battery.25" : "battery.75")
-                        .font(.footnote)
+                        .font(.garage(13, relativeTo: .footnote))
                         .foregroundStyle(battery < 20 ? .red : .secondary)
                 }
                 Button {
@@ -225,12 +226,12 @@ struct WatchSOSPage: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("SOS").font(.headline).foregroundStyle(.red)
+            Text("SOS").font(.garage(17, .semibold, relativeTo: .headline)).foregroundStyle(.red)
             Circle()
                 .fill(Color.red.gradient)
                 .overlay(
                     Text(sending ? "Sending…" : holding ? "Keep holding" : "Hold")
-                        .font(.headline)
+                        .font(.garage(17, .semibold, relativeTo: .headline))
                         .foregroundStyle(.white)
                 )
                 .frame(width: 96, height: 96)
@@ -242,7 +243,7 @@ struct WatchSOSPage: View {
                     if pressing { WKInterfaceDevice.current().play(.start) }
                 }
             Text(result ?? "Hold for 2 seconds to alert your family with where you are.")
-                .font(.caption2)
+                .font(.garage(11, relativeTo: .caption2))
                 .foregroundStyle(result == nil ? .secondary : .primary)
                 .multilineTextAlignment(.center)
         }

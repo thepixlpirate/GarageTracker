@@ -265,7 +265,7 @@ private struct GuestLinkReadyView: View {
                 Text("Your guest link is ready")
                     .font(.rounded(20, .bold))
                 Text(url.absoluteString)
-                    .font(.footnote.monospaced())
+                    .font(.rounded(13))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)

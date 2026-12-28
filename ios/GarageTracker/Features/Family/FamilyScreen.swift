@@ -728,7 +728,7 @@ struct PlaceEditView: View {
                     center = context.region.center
                 }
                 Image(systemName: "mappin")
-                    .font(.title.bold())
+                    .font(.rounded(28, .semibold))
                     .foregroundStyle(.red)
                     .offset(y: -14)
                     .allowsHitTesting(false)

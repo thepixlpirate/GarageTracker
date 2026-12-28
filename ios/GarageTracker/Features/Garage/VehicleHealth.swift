@@ -166,7 +166,7 @@ struct VehicleHealthView: View {
             }
             ForEach(codes, id: \.self) { code in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(code).font(.system(size: 14, weight: .bold).monospaced()).foregroundStyle(.red)
+                    Text(code).font(.rounded(14, .bold)).foregroundStyle(.red)
                         .padding(.horizontal, 8).frame(height: 26)
                         .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     Text(TroubleCodeInfo.describe(code)).font(.rounded(15, .semibold))

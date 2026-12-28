@@ -447,7 +447,7 @@ enum ResalePDF {
         _ text: String, at point: CGPoint, size: CGFloat, weight: UIFont.Weight = .regular, color: UIColor = .black,
         serif: Bool = false, width: CGFloat = 520, align: NSTextAlignment = .left, italic: Bool = false
     ) {
-        var font = UIFont.systemFont(ofSize: size, weight: weight)
+        var font = (serif || italic) ? UIFont.systemFont(ofSize: size, weight: weight) : AppFonts.uiFont(size, weight)
         if serif, let descriptor = font.fontDescriptor.withDesign(.serif) { font = UIFont(descriptor: descriptor, size: size) }
         if italic, let descriptor = font.fontDescriptor.withSymbolicTraits(.traitItalic) { font = UIFont(descriptor: descriptor, size: size) }
         let style = NSMutableParagraphStyle()

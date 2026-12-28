@@ -211,7 +211,7 @@ struct JoinCodeView: View {
             Text("It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
                 .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             TextField("ABCD-2345", text: $code)
-                .font(.system(size: 28, weight: .bold, design: .monospaced))
+                .font(.rounded(28, .bold))
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()

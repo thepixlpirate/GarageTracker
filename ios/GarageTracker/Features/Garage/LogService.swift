@@ -722,7 +722,7 @@ struct ServiceDetailView: View {
                                 .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                         if let number = item.partNumber, !number.isEmpty {
-                            Text("Part # \(number)").font(.rounded(10).monospaced()).foregroundStyle(.secondary)
+                            Text("Part # \(number)").font(.rounded(10)).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()

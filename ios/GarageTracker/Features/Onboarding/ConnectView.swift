@@ -178,7 +178,7 @@ struct ConnectView: View {
                     Section {
                         LabeledContent("Server", value: server?.host ?? "")
                         TextField("Code", text: $code)
-                            .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                            .font(.rounded(22, .semibold))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .submitLabel(.go)
