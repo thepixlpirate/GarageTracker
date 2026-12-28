@@ -10,7 +10,7 @@ enum DemoData {
     static let places: [Place] = [
         Place(id: 1, name: "Home", latitude: home.latitude, longitude: home.longitude, radiusM: 150, notify: true),
         Place(id: 2, name: "Work", latitude: 39.7905, longitude: -86.1580, radiusM: 200, notify: true),
-        Place(id: 3, name: "School", latitude: 39.7770, longitude: -86.1400, radiusM: 250, notify: false),
+        Place(id: 3, name: "School", latitude: 39.7745, longitude: -86.1765, radiusM: 250, notify: false),
     ]
 
     static let alex = Driver(userId: 1, name: "Alex Rivera", avatarUrl: nil, markerColor: "#4C84E6", seenAt: Date())

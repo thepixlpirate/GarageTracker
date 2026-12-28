@@ -149,6 +149,27 @@ struct PersonPanelContent: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change how \(place.name) looks")
+            } else if !isDriving, let name = person.atPlace, !person.isApproximate {
+                // They're at a place this phone's list doesn't have: save it
+                // here, then pick its picture.
+                Button {
+                    savingHere = Place(id: 0, name: name, latitude: person.latitude, longitude: person.longitude, radiusM: 152, notify: true)
+                } label: {
+                    GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 59, height: 59)
+                        .background(Color.brand.opacity(0.12), in: Circle())
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "pencil")
+                                .font(.rounded(9, .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 22, height: 22)
+                                .background(Color.brand, in: Circle())
+                                .offset(x: 2, y: 2)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Save \(name) and choose its picture")
             } else {
                 GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
                     .foregroundStyle(Color.brand)

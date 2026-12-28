@@ -82,7 +82,7 @@ struct VehicleHealthView: View {
                             note("Trying to connect. Turn the car on with the dongle plugged in.")
                         } label: { Label("Connect now", systemImage: "antenna.radiowaves.left.and.right") }
                     }
-                    if obd.rememberedID == nil && obd.state != .connected {
+                    if !live {
                         Button { pairing = true } label: { Label("Connect a dongle", systemImage: "plus.circle") }
                     }
                     if obd.rememberedID != nil && !obd.isSimulated {
@@ -275,7 +275,7 @@ struct VehicleHealthView: View {
                 }
             }
             Text(dongleLine).font(.rounded(14)).foregroundStyle(.secondary)
-            if obd.rememberedID == nil && !obd.isSimulated {
+            if !live && (obd.rememberedID == nil || obd.state == .connected) {
                 Button { pairing = true } label: {
                     Label("Connect an OBD2 dongle", systemImage: "plus.circle")
                         .font(.rounded(15, .semibold)).foregroundStyle(.white)
@@ -304,7 +304,8 @@ struct VehicleHealthView: View {
 
     private var dongleLine: String {
         let name = obd.connectedName ?? (obd.rememberedID != nil ? "OBD2 dongle" : "No dongle yet")
-        if obd.state == .connected, let active = drive.activeCar { return "Dongle: \(name) • Connected to \(active.title)" }
+        if obd.state == .connected && !live { return "No dongle in this vehicle yet" }
+        if live { return "Dongle: \(name) • Connected" }
         if obd.rememberedID != nil && obd.state == .connecting { return "Dongle: \(name) • Waiting for the car to start" }
         return "Dongle: \(name) • \(obd.state.text)"
     }
@@ -379,7 +380,7 @@ struct VehicleHealthView: View {
     }
 
     private var pillText: String {
-        if obd.state == .connected, let other = drive.activeCar, other.id != car.id { return "Dongle is in \(other.title)" }
+        if obd.state == .connected { return "No dongle in this vehicle" }
         return obd.rememberedID != nil ? "Dongle not connected" : "No dongle yet"
     }
 
