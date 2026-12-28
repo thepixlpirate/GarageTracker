@@ -409,8 +409,8 @@ struct DrivingSettingsView: View {
                 Text("What you use GarageTracker for")
             } footer: {
                 Text(garageOn
-                    ? "The family map and safety, plus your garage, fill-ups, service and drives."
-                    : "Just the family map, driving and safety. The Garage tab and vehicles on the map are hidden. Nothing is deleted.")
+                    ? "The family map and safety, plus your garage, fill-ups, service and drives. This only changes your phone, not anyone else's."
+                    : "Just the family map, driving and safety. The Garage tab and vehicles on the map are hidden. Nothing is deleted, and this only changes your phone.")
             }
             if garageOn && !garageCars.isEmpty {
                 Section {
