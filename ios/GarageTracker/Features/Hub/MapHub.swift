@@ -704,7 +704,7 @@ private struct ItemsTab: View {
     }
 }
 
-private struct PlacesTab: View {
+struct PlacesTab: View {
     @Environment(AppModel.self) private var app
     let suggestions: [PlaceSuggestion]
     var present: (HubSheet) -> Void
