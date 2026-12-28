@@ -855,7 +855,7 @@ private struct VINLookupSheet: View {
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .font(.body.monospaced())
                 if VINScannerView.isAvailable {
-                    Button { scanning = true } label: { Image(systemName: "barcode.viewfinder").font(.title2) }
+                    Button { scanning = true } label: { Image(systemName: "barcode.viewfinder").font(.rounded(22, .bold)) }
                         .accessibilityLabel("Scan the VIN")
                 }
             }

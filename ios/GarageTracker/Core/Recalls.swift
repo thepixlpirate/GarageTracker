@@ -180,7 +180,7 @@ struct RecallsSection: View {
                         Text(recall.component.isEmpty ? "Recall" : recall.component)
                             .foregroundStyle(.primary)
                         Text("Campaign \(recall.campaign)")
-                            .font(.caption)
+                            .font(.rounded(12))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -203,11 +203,11 @@ struct RecallsSection: View {
                 NavigationStack {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text(recall.component).font(.title3.bold())
-                            Text("Campaign \(recall.campaign)").font(.footnote).foregroundStyle(.secondary)
+                            Text(recall.component).font(.rounded(20, .bold))
+                            Text("Campaign \(recall.campaign)").font(.rounded(13)).foregroundStyle(.secondary)
                             Text(recall.summary)
                             if !recall.remedy.isEmpty {
-                                Text("The fix").font(.headline)
+                                Text("The fix").font(.rounded(17, .semibold))
                                 Text(recall.remedy)
                             }
                         }

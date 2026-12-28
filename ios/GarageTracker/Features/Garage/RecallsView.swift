@@ -186,7 +186,7 @@ struct RecallTag: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(size: symbol == "circle.fill" ? 7 : 11)) }
+            if let symbol { Image(systemName: symbol).font(.rounded(symbol == "circle.fill" ? 7 : 11)) }
             Text(text)
         }
         .font(.rounded(12, .medium))

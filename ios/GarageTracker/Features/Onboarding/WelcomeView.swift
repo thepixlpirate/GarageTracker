@@ -28,7 +28,7 @@ struct WelcomeView: View {
                     .padding(.bottom, 26)
                     VStack(spacing: 6) {
                         Text("GarageTracker")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .font(.rounded(34, .bold, design: .rounded))
                             .foregroundStyle(Color.navy)
                         Text("Your vehicles, drives, and family. On one map.")
                             .font(.rounded(20, .bold))
@@ -79,10 +79,10 @@ struct WelcomeView: View {
                             .foregroundStyle(Color.brand)
                             .padding(.top, 2)
                         Text("Got an invite link? Just tap it.")
-                            .font(.footnote)
+                            .font(.rounded(13))
                             .foregroundStyle(.secondary)
                         Button("Use my own server") { showConnect = true }
-                            .font(.footnote)
+                            .font(.rounded(13))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 16)
@@ -207,11 +207,11 @@ struct JoinCodeView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Enter your invite code").font(.title2.bold()).padding(.top, 24)
+            Text("Enter your invite code").font(.rounded(22, .bold)).padding(.top, 24)
             Text("It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             TextField("ABCD-2345", text: $code)
-                .font(.system(size: 28, weight: .bold, design: .monospaced))
+                .font(.rounded(28, .bold, design: .monospaced))
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
@@ -224,13 +224,13 @@ struct JoinCodeView: View {
                     if String(shown) != new { code = String(shown) }
                 }
             if let error {
-                Text(error).font(.footnote.weight(.semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
+                Text(error).font(.rounded(13, .semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
             }
             Button {
                 join()
             } label: {
                 Group {
-                    if working { ProgressView().tint(.white) } else { Text("Join").font(.headline) }
+                    if working { ProgressView().tint(.white) } else { Text("Join").font(.rounded(17, .semibold)) }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)

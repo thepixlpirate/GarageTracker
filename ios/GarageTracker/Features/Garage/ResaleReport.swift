@@ -51,7 +51,7 @@ struct ResaleReportView: View {
         HStack(spacing: 2) {
             ForEach(ReportKind.allCases, id: \.self) { k in
                 Button { withAnimation(.snappy) { kind = k } } label: {
-                    Text(k.rawValue).font(.system(size: 14, weight: kind == k ? .semibold : .regular))
+                    Text(k.rawValue).font(.rounded(14, kind == k ? .semibold : .regular))
                         .foregroundStyle(kind == k ? Color.white : .primary)
                         .frame(maxWidth: .infinity).frame(height: 34)
                         .background(kind == k ? Color.navy : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -106,7 +106,7 @@ struct ResaleReportView: View {
                     let on = options.include == inc
                     Button { options.include = inc } label: {
                         Text(inc == .services ? "Services" : inc == .mods ? "Mods" : "Services + mods")
-                            .font(.system(size: 13, weight: on ? .semibold : .regular))
+                            .font(.rounded(13, on ? .semibold : .regular))
                             .foregroundStyle(on ? Color.white : .primary)
                             .padding(.horizontal, 12).frame(height: 32)
                             .background(on ? Color.navy : Color.chip, in: Capsule())

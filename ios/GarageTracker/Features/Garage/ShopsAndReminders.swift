@@ -63,7 +63,7 @@ struct ShopsView: View {
                     shop.favorite.toggle()
                     try? context.save()
                 } label: {
-                    Image(systemName: shop.favorite ? "star.fill" : "star").foregroundStyle(shop.favorite ? Color.brandSky : .secondary).font(.title3)
+                    Image(systemName: shop.favorite ? "star.fill" : "star").foregroundStyle(shop.favorite ? Color.brandSky : .secondary).font(.rounded(20, .semibold))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(shop.favorite ? "Unfavorite" : "Favorite")

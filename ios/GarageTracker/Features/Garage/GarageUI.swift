@@ -38,7 +38,7 @@ struct GTIcon: View {
                 Image(name).resizable().renderingMode(template ? .template : .original).scaledToFit().frame(width: size * 1.3, height: size * 1.3)
             }
         } else {
-            Image(systemName: symbol).font(.system(size: size, weight: weight))
+            Image(systemName: symbol).font(.rounded(size, weight))
         }
     }
 }

@@ -78,7 +78,7 @@ struct MileageLogView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(trip.start.formatted(date: .abbreviated, time: .shortened))
                                 Text([Format.distance(km: trip.distanceKm), trip.note].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption)
+                                    .font(.rounded(12))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -88,7 +88,7 @@ struct MileageLogView: View {
                             Button("Not marked") { mark(trip, "") }
                         } label: {
                             Text(trip.purpose.isEmpty ? "Mark" : trip.purpose.capitalized)
-                                .font(.caption.weight(.semibold))
+                                .font(.rounded(12, .semibold))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(Capsule().fill(badge(trip.purpose)))

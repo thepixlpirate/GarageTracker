@@ -697,7 +697,7 @@ struct ServiceDetailView: View {
                 Text(value).font(.rounded(16, .bold))
             }
             Spacer()
-            Image(systemName: symbol).foregroundStyle(color).font(.title3)
+            Image(systemName: symbol).foregroundStyle(color).font(.rounded(20, .semibold))
         }
         .card(padding: 14, radius: 22)
     }
@@ -1005,7 +1005,7 @@ struct ServiceCalendar: View {
                                 VStack(spacing: 4) {
                                     Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(12))
                                         .foregroundStyle(on ? Color.white.opacity(0.85) : .secondary)
-                                    Text(day.formatted(.dateTime.day())).font(.system(size: 19, weight: on || today ? .bold : .regular))
+                                    Text(day.formatted(.dateTime.day())).font(.rounded(19, on || today ? .bold : .regular))
                                     Circle().fill(has ? (on ? Color.white : Color.brand) : .clear).frame(width: 6, height: 6)
                                 }
                                 .foregroundStyle(on ? Color.white : .primary)

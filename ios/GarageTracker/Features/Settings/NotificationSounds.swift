@@ -106,7 +106,7 @@ struct SoundPickerView: View {
                 Button { importing = true } label: {
                     Label("Use my own sound", systemImage: "plus.circle.fill")
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                if let error { Text(error).font(.rounded(13)).foregroundStyle(.red) }
             } header: {
                 Text("Your sounds")
             } footer: {

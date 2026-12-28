@@ -152,13 +152,13 @@ struct DongleView: View {
         Section {
             HStack(spacing: 12) {
                 Image(systemName: obd.state == .connected ? "dot.radiowaves.left.and.right" : "cable.connector")
-                    .font(.title2)
+                    .font(.rounded(22, .bold))
                     .foregroundStyle(obd.state == .connected ? Color.brand : .secondary)
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(obd.connectedName ?? (obd.rememberedID != nil ? "OBD2 dongle" : "No dongle yet"))
-                        .font(.headline)
-                    Text(statusLine).font(.subheadline).foregroundStyle(.secondary)
+                        .font(.rounded(17, .semibold))
+                    Text(statusLine).font(.rounded(15)).foregroundStyle(.secondary)
                 }
             }
             if obd.rememberedID == nil && !obd.isSimulated {
@@ -235,8 +235,8 @@ struct DongleView: View {
             } else {
                 ForEach(obd.codes, id: \.self) { code in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(code, systemImage: "engine.combustion.fill").foregroundStyle(Color.important).font(.headline)
-                        Text(TroubleCodeInfo.describe(code)).font(.subheadline)
+                        Label(code, systemImage: "engine.combustion.fill").foregroundStyle(Color.important).font(.rounded(17, .semibold))
+                        Text(TroubleCodeInfo.describe(code)).font(.rounded(15))
                     }
                     .padding(.vertical, 2)
                 }
@@ -257,11 +257,11 @@ private struct LiveTile: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value ?? "-")
-                .font(.title2.weight(.semibold))
+                .font(.rounded(22, .semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text(unit.isEmpty ? title : "\(title) · \(unit)")
-                .font(.caption2)
+                .font(.rounded(11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -296,7 +296,7 @@ struct DonglePairingView: View {
                                 VStack(alignment: .leading) {
                                     Text(device.name)
                                     if device.likely {
-                                        Text("Looks like an OBD2 dongle").font(.caption).foregroundStyle(Color.brand)
+                                        Text("Looks like an OBD2 dongle").font(.rounded(12)).foregroundStyle(Color.brand)
                                     }
                                 }
                                 Spacer()
@@ -333,7 +333,7 @@ struct TripRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(trip.start.formatted(date: .abbreviated, time: .shortened))
-            Text(details).font(.caption).foregroundStyle(.secondary)
+            Text(details).font(.rounded(12)).foregroundStyle(.secondary)
         }
     }
 
@@ -515,7 +515,7 @@ struct TripDetailView: View {
                     Spacer(minLength: 2)
                     if let alert {
                         Image(systemName: alert == .red ? "exclamationmark.triangle.fill" : "circle.fill")
-                            .font(.system(size: alert == .red ? 12 : 8)).foregroundStyle(alert)
+                            .font(.rounded(alert == .red ? 12 : 8)).foregroundStyle(alert)
                     } else {
                         Image(systemName: "checkmark.circle.fill").font(.rounded(13)).foregroundStyle(.green)
                     }

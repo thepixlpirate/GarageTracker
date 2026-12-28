@@ -234,7 +234,7 @@ struct SettingsRow: View {
             }
             Spacer(minLength: 0)
             if chevron {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.rounded(13, .semibold)).foregroundStyle(.tertiary)
             }
         }
         .padding(.vertical, 2)
@@ -850,7 +850,7 @@ struct PrivacyPromiseView: View {
             } header: {
                 Text("GarageTracker is a safe alternative to family-locator apps that make money from your location.")
                     .textCase(nil)
-                    .font(.subheadline)
+                    .font(.rounded(15))
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 6)
             }
@@ -873,7 +873,7 @@ private struct FeatureToggle: View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(flag.title)
-                Text(flag.detail).font(.caption).foregroundStyle(.secondary)
+                Text(flag.detail).font(.rounded(12)).foregroundStyle(.secondary)
             }
         }
     }

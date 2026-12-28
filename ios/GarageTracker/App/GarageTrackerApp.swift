@@ -28,6 +28,8 @@ struct GarageTrackerApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
+                // Daymark Sans for any text that doesn't pick its own size.
+                .font(.rounded(17))
                 // Set on the whole window, so open sheets (like Settings) switch
                 // right away too, and "Match iPhone" really goes back to the phone's look.
                 .onChange(of: appearance, initial: true) { _, look in Self.applyLook(look) }
@@ -162,7 +164,7 @@ struct RootView: View {
                     app.safety.ringingFrom = nil
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "speaker.wave.3.fill").font(.title2).symbolEffect(.variableColor.iterative)
+                        Image(systemName: "speaker.wave.3.fill").font(.rounded(22, .bold)).symbolEffect(.variableColor.iterative)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(who) is ringing your phone").font(.rounded(17, .bold))
                             Text("Tap to stop").font(.rounded(14))
@@ -259,14 +261,14 @@ struct ConnectedBanner: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.title2)
+                .font(.rounded(22, .bold))
                 .foregroundStyle(.white)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Connected")
-                    .font(.headline)
+                    .font(.rounded(17, .semibold))
                     .foregroundStyle(.white)
                 Text(message)
-                    .font(.subheadline)
+                    .font(.rounded(15))
                     .foregroundStyle(.white.opacity(0.9))
             }
             Spacer(minLength: 0)

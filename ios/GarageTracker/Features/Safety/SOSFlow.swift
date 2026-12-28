@@ -118,7 +118,7 @@ struct SOSFlowView: View {
                         .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 6).padding(10))
                         .shadow(color: .red.opacity(0.5), radius: 24, y: 8)
                     VStack(spacing: 4) {
-                        Text("SOS").font(.system(size: 64, weight: .heavy, design: .rounded))
+                        Text("SOS").font(.rounded(64, .heavy, design: .rounded))
                         Text("Tap to send").font(.rounded(18, .bold))
                         Text("(or press and hold)").font(.rounded(12)).opacity(0.85)
                     }

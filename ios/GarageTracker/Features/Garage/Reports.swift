@@ -184,8 +184,8 @@ private struct ReportHeader: View {
     let title: String
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .bold))
-            Text("GARAGETRACKER  •  \(title)").font(.system(size: 10.5, weight: .bold)).tracking(0.4)
+            Image(systemName: symbol).font(.rounded(13, .bold))
+            Text("GARAGETRACKER  •  \(title)").font(.rounded(10.5, .bold)).tracking(0.4)
             Spacer()
         }
         .foregroundStyle(navy)
@@ -201,9 +201,9 @@ private struct Fact: View {
     var note: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 8.5)).foregroundStyle(soft)
-            Text(value).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-            if let note { Text(note).font(.system(size: 7.5)).foregroundStyle(soft) }
+            Text(label).font(.rounded(8.5)).foregroundStyle(soft)
+            Text(value).font(.rounded(10.5, .semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+            if let note { Text(note).font(.rounded(7.5)).foregroundStyle(soft) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -222,7 +222,7 @@ private struct Box<Content: View>: View {
 }
 
 private func heading(_ text: String) -> some View {
-    Text(text.uppercased()).font(.system(size: 10, weight: .bold)).foregroundStyle(ink).tracking(0.3)
+    Text(text.uppercased()).font(.rounded(10, .bold)).foregroundStyle(ink).tracking(0.3)
 }
 
 // MARK: - Service history page
@@ -242,8 +242,8 @@ private struct ServiceReportPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 if first {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(facts.shortTitle).font(.system(size: 22, weight: .bold)).foregroundStyle(ink)
-                        Text(subline).font(.system(size: 8.5)).foregroundStyle(soft)
+                        Text(facts.shortTitle).font(.rounded(22, .bold)).foregroundStyle(ink)
+                        Text(subline).font(.rounded(8.5)).foregroundStyle(soft)
                     }
                     Box(fill: panel) {
                         HStack(alignment: .top, spacing: 10) {
@@ -267,10 +267,10 @@ private struct ServiceReportPage: View {
                     }
                     heading("Detailed service log")
                 } else {
-                    Text("\(facts.shortTitle): service log, continued").font(.system(size: 13, weight: .bold)).foregroundStyle(ink)
+                    Text("\(facts.shortTitle): service log, continued").font(.rounded(13, .bold)).foregroundStyle(ink)
                 }
                 if jobs.isEmpty {
-                    Box { Text("No services logged yet.").font(.system(size: 10)).foregroundStyle(soft) }
+                    Box { Text("No services logged yet.").font(.rounded(10)).foregroundStyle(soft) }
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
@@ -288,7 +288,7 @@ private struct ServiceReportPage: View {
                     Spacer()
                     Text("Page \(page) of \(pages)")
                 }
-                .font(.system(size: 7)).foregroundStyle(soft)
+                .font(.rounded(7)).foregroundStyle(soft)
             }
             .padding(.horizontal, 36).padding(.top, 20).padding(.bottom, 22)
         }
@@ -309,27 +309,27 @@ private struct ServiceReportPage: View {
 
     private func row(_ job: ServiceEntry, number: Int) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("\(number)").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+            Text("\(number)").font(.rounded(9, .bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18).background(navy, in: Circle())
             VStack(alignment: .leading, spacing: 5) {
                 Text([job.date.formatted(date: .abbreviated, time: .omitted), job.odometerKm.map(facts.distance), job.kind]
                     .compactMap { $0 }.joined(separator: "  •  "))
-                    .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(ink)
+                    .font(.rounded(10.5, .semibold)).foregroundStyle(ink)
                 HStack(alignment: .top, spacing: 14) {
                     if facts.options.shop {
                         Fact(label: job.diy ? "Done by" : "Shop", value: facts.shop(job)).frame(width: 120, alignment: .leading)
                     }
                     if let detail = facts.detail(job) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(detail.label).font(.system(size: 8.5)).foregroundStyle(soft)
-                            Text(detail.text).font(.system(size: 9)).foregroundStyle(ink).lineLimit(2)
+                            Text(detail.label).font(.rounded(8.5)).foregroundStyle(soft)
+                            Text(detail.text).font(.rounded(9)).foregroundStyle(ink).lineLimit(2)
                         }
                     }
                 }
             }
             Spacer(minLength: 6)
             if facts.options.prices, let total = job.total {
-                Text(Units.money(total)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(ink)
+                Text(Units.money(total)).font(.rounded(10.5, .semibold)).foregroundStyle(ink)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -343,7 +343,7 @@ private struct ServiceReportPage: View {
                 if facts.laborSpend > 0 { Text("Labor: \(Units.money(facts.laborSpend))") }
                 if let next = facts.nextOilDue { Text("Next due: \(next)") }
             }
-            .font(.system(size: 8.5)).foregroundStyle(ink)
+            .font(.rounded(8.5)).foregroundStyle(ink)
         }
     }
 }
@@ -363,7 +363,7 @@ private struct ResaleReportPage: View {
                             .frame(maxWidth: .infinity).frame(height: 210).clipped()
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(facts.fullTitle).font(.system(size: 18, weight: .bold)).foregroundStyle(ink)
+                        Text(facts.fullTitle).font(.rounded(18, .bold)).foregroundStyle(ink)
                         HStack(alignment: .top, spacing: 10) {
                             if !facts.car.engine.isEmpty { Fact(label: "Engine", value: facts.car.engine) }
                             if let odo = facts.odometer {
@@ -401,43 +401,43 @@ private struct ResaleReportPage: View {
                 if !facts.mods.isEmpty {
                     Box(fill: panel) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Upgrades and accessories").font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
+                            Text("Upgrades and accessories").font(.rounded(11, .bold)).foregroundStyle(ink)
                             ForEach(facts.mods.reversed().prefix(5), id: \.id) { mod in
                                 Text("•  \(mod.kind) (\(mod.date.formatted(.dateTime.month(.abbreviated).year())))")
-                                    .font(.system(size: 9.5)).foregroundStyle(ink)
+                                    .font(.rounded(9.5)).foregroundStyle(ink)
                             }
                         }
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Maintenance history").font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
+                    Text("Maintenance history").font(.rounded(11, .bold)).foregroundStyle(ink)
                     let recent = Array(facts.services.reversed().prefix(facts.mods.isEmpty ? 9 : 6))
                     if recent.isEmpty {
-                        Text("No services logged yet.").font(.system(size: 9.5)).foregroundStyle(soft)
+                        Text("No services logged yet.").font(.rounded(9.5)).foregroundStyle(soft)
                     }
                     ForEach(Array(recent.enumerated()), id: \.element.id) { index, job in
                         HStack(spacing: 8) {
                             Circle().fill(navy).frame(width: 6, height: 6)
-                            Text(line(job)).font(.system(size: 9.5)).foregroundStyle(ink).lineLimit(1)
+                            Text(line(job)).font(.rounded(9.5)).foregroundStyle(ink).lineLimit(1)
                         }
                         .overlay(alignment: .leading) {
                             if index < recent.count - 1 { navy.frame(width: 1, height: 14).offset(x: 2.5, y: 10) }
                         }
                     }
                     if facts.services.count > recent.count {
-                        Text("and \(facts.services.count - recent.count) earlier").font(.system(size: 8.5)).foregroundStyle(soft).padding(.leading, 14)
+                        Text("and \(facts.services.count - recent.count) earlier").font(.rounded(8.5)).foregroundStyle(soft).padding(.leading, 14)
                     }
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark.seal").font(.system(size: 10))
+                    Image(systemName: "checkmark.seal").font(.rounded(10))
                     Text("Owner-kept maintenance log  •  Made with GarageTracker  •  \(facts.now.formatted(date: .abbreviated, time: .omitted))")
                     Spacer()
                 }
-                .font(.system(size: 7.5)).foregroundStyle(soft)
+                .font(.rounded(7.5)).foregroundStyle(soft)
                 Text("From the owner's own records. Not a mechanical inspection, vehicle history report or dealer record.")
-                    .font(.system(size: 7)).foregroundStyle(soft)
+                    .font(.rounded(7)).foregroundStyle(soft)
             }
             .padding(.horizontal, 36).padding(.top, 16).padding(.bottom, 20)
         }
@@ -477,10 +477,10 @@ private struct ResaleReportPage: View {
 
     private func highlight(_ symbol: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(navy).frame(width: 18)
+            Image(systemName: symbol).font(.rounded(13)).foregroundStyle(navy).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title.uppercased()).font(.system(size: 8.5, weight: .bold)).foregroundStyle(ink)
-                Text(text).font(.system(size: 8.5)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
+                Text(title.uppercased()).font(.rounded(8.5, .bold)).foregroundStyle(ink)
+                Text(text).font(.rounded(8.5)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -505,7 +505,7 @@ private struct ReceiptPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Receipt: \(entry.kind), \(entry.date.formatted(date: .abbreviated, time: .omitted))")
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(ink)
+                .font(.rounded(12, .bold)).foregroundStyle(ink)
             Image(uiImage: image).resizable().scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

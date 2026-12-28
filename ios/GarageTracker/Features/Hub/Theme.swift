@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// GarageTracker's look: Apple's San Francisco type, light gray background,
+// GarageTracker's look: our own Daymark Sans type, light gray background,
 // white cards with a fine border and soft shadow, navy for selected chips,
 // and our own blue. Every icon is an SF Symbol or one of our own.
 
@@ -10,7 +10,7 @@ extension Font {
     /// Display & Brightness > Text Size) so the app is easy to read for
     /// everyone. Capped so the biggest sizes don't break the layout.
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: TextScale.size(size), weight: weight)
+        .daymark(size, weight)
     }
 
     /// Big bold screen titles ("Weekly driving report"), in Sentient Bold.
@@ -132,7 +132,7 @@ struct ChipButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                .font(.rounded(15, selected ? .semibold : .regular))
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(height: 36)

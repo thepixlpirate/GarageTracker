@@ -192,7 +192,7 @@ struct PlaceIconBadge: View {
 
     var body: some View {
         Image(systemName: option.symbol)
-            .font(.system(size: size * 0.46, weight: .bold))
+            .font(.rounded(size * 0.46, .bold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(LinearGradient(colors: [option.color, option.color.opacity(0.7)], startPoint: .top, endPoint: .bottom), in: Circle())

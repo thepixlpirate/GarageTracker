@@ -2,12 +2,12 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Sentient (Indian Type Foundry, from Fontshare) for titles, big numbers and
-/// the setup questions. The font files aren't kept in git: the build Mac
-/// downloads them into Resources/Fonts. If they're missing the app falls back
-/// to Apple's built-in serif, so it always looks right.
+/// Daymark Sans, GarageTracker's own rounded font (Light, Regular, Bold),
+/// used for all the app's text. Letters it doesn't have (like • or $) are
+/// drawn by iOS in its own font automatically. If the files are missing the
+/// app falls back to Apple's font, so it always looks right.
 enum AppFonts {
-    /// PostScript names of the Sentient faces that loaded, by weight.
+    /// PostScript names of the Daymark faces that loaded, by weight.
     nonisolated(unsafe) private static var faces: [String: String] = [:]
     nonisolated(unsafe) private static var registered = false
 
@@ -15,37 +15,59 @@ enum AppFonts {
     static func register() {
         guard !registered else { return }
         registered = true
-        let urls = ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
-            + ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: "Fonts") ?? [] }
-        for url in urls where url.lastPathComponent.lowercased().hasPrefix("sentient") {
+        let urls = ["ttf", "otf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
+            + ["ttf", "otf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: "Daymark") ?? [] }
+        for url in urls where url.lastPathComponent.lowercased().hasPrefix("daymarksans") {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             guard let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider),
                   let name = font.postScriptName as String? else { continue }
             let lower = name.lowercased()
-            if lower.contains("italic") { continue }
             if lower.hasSuffix("-bold") { faces["bold"] = name }
-            else if lower.hasSuffix("-medium") { faces["medium"] = name }
+            else if lower.hasSuffix("-light") { faces["light"] = name }
             else if lower.hasSuffix("-regular") { faces["regular"] = name }
         }
+        styleUIKit()
     }
 
     static func name(for weight: Font.Weight) -> String? {
         register()
         switch weight {
-        case .bold, .heavy, .black, .semibold: return faces["bold"] ?? faces["medium"]
-        case .medium: return faces["medium"] ?? faces["regular"]
-        default: return faces["regular"] ?? faces["medium"]
+        case .semibold, .bold, .heavy, .black: return faces["bold"] ?? faces["regular"]
+        case .ultraLight, .thin, .light: return faces["light"] ?? faces["regular"]
+        default: return faces["regular"]
         }
     }
 
     static var available: Bool { name(for: .regular) != nil }
+
+    static func uiFont(_ size: CGFloat, bold: Bool) -> UIFont {
+        if let name = name(for: bold ? .bold : .regular), let font = UIFont(name: name, size: size) { return font }
+        return .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+    }
+
+    /// Navigation titles, tab bar and other system pieces use Daymark too.
+    private static func styleUIKit() {
+        guard faces["regular"] != nil else { return }
+        let bar = UINavigationBar.appearance()
+        bar.titleTextAttributes = [.font: uiFont(17, bold: true)]
+        bar.largeTitleTextAttributes = [.font: uiFont(34, bold: true)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: uiFont(17, bold: false)], for: .normal)
+        UITabBarItem.appearance().setTitleTextAttributes([.font: uiFont(10, bold: false)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: uiFont(13, bold: false)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: uiFont(13, bold: true)], for: .selected)
+    }
 }
 
 extension Font {
-    /// Sentient at a size: regular, medium or bold.
-    /// Titles and big numbers. Now San Francisco (bold) to match the app's look;
-    /// the name stays so every title changes in one place.
+    /// Daymark at a size, grown with the iPhone's text size setting.
+    static func daymark(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        let scaled = TextScale.size(size)
+        if let name = AppFonts.name(for: weight) { return .custom(name, fixedSize: scaled) }
+        return .system(size: scaled, weight: weight)
+    }
+
+    /// Titles and big numbers (the name stays so every title changes in one place).
     static func sentient(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
-        .system(size: TextScale.size(size), weight: weight == .regular ? .semibold : .bold)
+        .daymark(size, .bold)
     }
 }

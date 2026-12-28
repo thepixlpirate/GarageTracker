@@ -246,14 +246,14 @@ struct DrivingReportSection: View {
                         .trim(from: 0, to: Double(report.score ?? 0) / 100)
                         .stroke(scoreColor, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Text(report.score.map(String.init) ?? "-").font(.title2.bold())
+                    Text(report.score.map(String.init) ?? "-").font(.rounded(22, .bold))
                 }
                 .frame(width: 57, height: 57)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(report.drives) \(report.drives == 1 ? "drive" : "drives") · \(Format.distance(km: report.distanceKm))")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.rounded(15, .semibold))
                     if report.maxSpeedKmh > 0 {
-                        Text("Top speed \(Format.speed(kmh: report.maxSpeedKmh))").font(.caption).foregroundStyle(.secondary)
+                        Text("Top speed \(Format.speed(kmh: report.maxSpeedKmh))").font(.rounded(12)).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.leading, 8)
@@ -295,9 +295,9 @@ struct TimelineRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.placeName ?? name ?? "A stop")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.rounded(15, .semibold))
                 Text(times)
-                    .font(.caption)
+                    .font(.rounded(12))
                     .foregroundStyle(.secondary)
             }
             Spacer()

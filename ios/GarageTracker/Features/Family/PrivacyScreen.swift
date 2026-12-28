@@ -263,7 +263,7 @@ private struct GuestLinkReadyView: View {
                     .font(.rounded(46))
                     .foregroundStyle(.tint)
                 Text("Your guest link is ready")
-                    .font(.title3.bold())
+                    .font(.rounded(20, .bold))
                 Text(url.absoluteString)
                     .font(.footnote.monospaced())
                     .foregroundStyle(.secondary)
@@ -308,12 +308,12 @@ struct WhoLookedView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(viewer.name)
                         Text("Last looked \(Format.ago(viewer.lastAt))")
-                            .font(.caption)
+                            .font(.rounded(12))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(viewer.times == 1 ? "Once" : "\(viewer.times) times")
-                        .font(.caption)
+                        .font(.rounded(12))
                         .foregroundStyle(.secondary)
                 }
             }

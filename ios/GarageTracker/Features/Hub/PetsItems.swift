@@ -46,7 +46,7 @@ struct AddPetFlow: View {
                     case 3: detailsStep
                     default: routinesStep
                     }
-                    if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+                    if let error { Text(error).foregroundStyle(.red).font(.rounded(13)) }
                 }
                 .padding(16)
             }
@@ -482,7 +482,7 @@ struct PetDetailView: View {
                 }
 
                 if let error {
-                    Section { Text(error).foregroundStyle(.red).font(.footnote) }
+                    Section { Text(error).foregroundStyle(.red).font(.rounded(13)) }
                 }
 
                 Section {
@@ -744,7 +744,7 @@ struct PetEditView: View {
                         DatePicker("Born", selection: $birthday, in: ...Date(), displayedComponents: .date)
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
+                if let error { Section { Text(error).foregroundStyle(.red).font(.rounded(13)) } }
             }
             .settingsLook()
             .navigationTitle("Edit \(pet.name.isEmpty ? "pet" : pet.name)")
@@ -896,7 +896,7 @@ struct AddItemFlow: View {
                                 .padding(13)
                                 .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
-                        if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+                        if let error { Text(error).foregroundStyle(.red).font(.rounded(13)) }
                         Button(action: save) {
                             if working { ProgressView().tint(Color.onStrong) } else { Text("Next") }
                         }
@@ -955,7 +955,7 @@ struct TrackItemChooser: View {
             case .tag?: TagPairing(item: item) { done() }
             case nil: choices
             }
-            if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+            if let error { Text(error).foregroundStyle(.red).font(.rounded(13)) }
         }
     }
 
@@ -1218,7 +1218,7 @@ struct ItemDetailView: View {
                         Button("Unlink the Bluetooth tag") { tags.unlink(itemId: item.id) }
                             .font(.rounded(12))
                     }
-                    if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+                    if let error { Text(error).foregroundStyle(.red).font(.rounded(13)) }
                     Button("Remove \(current.name)", role: .destructive) { confirmDelete = true }
                         .font(.rounded(13, .semibold))
                         .padding(.top, 8)

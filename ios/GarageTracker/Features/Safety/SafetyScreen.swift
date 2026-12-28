@@ -59,7 +59,7 @@ struct SafetySettingsView: View {
                         CardRow(symbol: "eye.fill", title: "See what your group would see", chevron: previewCountdown == nil) {
                             if let previewCountdown {
                                 Text(previewCountdown > 0 ? "\(previewCountdown)" : "")
-                                    .font(.system(size: 15, weight: .bold).monospacedDigit())
+                                    .font(.rounded(15, .bold).monospacedDigit())
                                     .foregroundStyle(Color.brandDeep)
                             }
                         }
@@ -222,7 +222,7 @@ struct SafetySettingsView: View {
                         Label(note == nil ? "Your family has been alerted" : "Family alert not sent", systemImage: note == nil ? "checkmark.circle.fill" : "xmark.circle")
                             .foregroundStyle(note == nil ? Color.brand : Color.brandDeep)
                     }
-                    if let note { Text(note).font(.footnote) }
+                    if let note { Text(note).font(.rounded(13)) }
                 }
                 Section {
                     Button {
@@ -275,7 +275,7 @@ private struct PreviewCountdown: View {
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: left)
                     if left > 0 {
-                        Text("\(left)").font(.system(size: 44, weight: .bold).monospacedDigit())
+                        Text("\(left)").font(.rounded(44, .bold).monospacedDigit())
                             .contentTransition(.numericText(countsDown: true))
                     } else {
                         ProgressView().controlSize(.large)
@@ -322,7 +322,7 @@ struct SosFamilyPicker: View {
                             Text(member.name).foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: picked.contains(member.userId) ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
+                                .font(.rounded(20, .semibold))
                                 .foregroundStyle(picked.contains(member.userId) ? Color.brand : Color.secondary)
                         }
                     }
@@ -382,7 +382,7 @@ struct SOSButton: View {
             } else {
                 VStack(spacing: 2) {
                     Text("SOS").font(.rounded(33, .bold))
-                    Text("Tap").font(.caption.weight(.semibold))
+                    Text("Tap").font(.rounded(12, .semibold))
                 }
                 .foregroundStyle(.white)
             }
@@ -414,14 +414,14 @@ struct CrashAlertView: View {
                     .font(.largeTitle.bold())
                     .foregroundStyle(.white)
                 Text("Your family will be alerted in \(left) seconds.")
-                    .font(.title3)
+                    .font(.rounded(20, .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 Spacer()
                 Button {
                     app.safety.cancelCrash()
                 } label: {
                     Text("I'm OK")
-                        .font(.title2.bold())
+                        .font(.rounded(22, .bold))
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(.white, in: RoundedRectangle(cornerRadius: 16))
@@ -431,7 +431,7 @@ struct CrashAlertView: View {
                     Task { await app.safety.crashNeedHelp() }
                 } label: {
                     Text("I need help")
-                        .font(.title3.bold())
+                        .font(.rounded(20, .bold))
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 16))

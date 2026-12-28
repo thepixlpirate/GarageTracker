@@ -581,7 +581,7 @@ struct FuelEditView: View {
                 address = Self.addressLine(nearby.placemark)
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "fuelpump.circle.fill").font(.title2).foregroundStyle(Spend.Category.fuel.color)
+                    Image(systemName: "fuelpump.circle.fill").font(.rounded(22, .bold)).foregroundStyle(Spend.Category.fuel.color)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("At \(name)?").font(.rounded(13, .bold))
                         Text(Self.addressLine(nearby.placemark)).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)

@@ -143,7 +143,7 @@ struct FamilyScreen: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(place.name)
                             Text(place.notify ? (place.scheduleText.map { "Alerts: \($0)" } ?? "Arrive and leave alerts") : "No alerts")
-                                .font(.caption)
+                                .font(.rounded(12))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -177,7 +177,7 @@ struct FamilyScreen: View {
                                 ? "\(rule.personName) at \(rule.placeName) by \(Weekdays.clock(rule.minute))"
                                 : "\(rule.personName) at \(rule.placeName) by \(Weekdays.clock(rule.minute))")
                             Text((rule.isCurfew ? "Curfew · " : "Arrival · ") + Weekdays.describe(rule.days) + (rule.enabled ? "" : " · Off"))
-                                .font(.caption)
+                                .font(.rounded(12))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -336,7 +336,7 @@ private struct MemberRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.isYou ? "\(member.name) (you)" : member.name)
                 Text(status)
-                    .font(.caption)
+                    .font(.rounded(12))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -640,7 +640,7 @@ struct PlaceEditView: View {
                             lookVersion += 1
                         } label: {
                             Label(name, systemImage: emoji)
-                                .font(.system(size: 14, weight: on ? .semibold : .regular))
+                                .font(.rounded(14, on ? .semibold : .regular))
                                 .foregroundStyle(on ? Color.white : .primary)
                                 .padding(.horizontal, 11).frame(height: 32)
                                 .background(on ? Color.navy : Color.card, in: Capsule())
@@ -1033,7 +1033,7 @@ struct DaysPicker: View {
                     days = String(chars)
                 } label: {
                     Text(Weekdays.short[index])
-                        .font(.system(size: big ? 17 : 14, weight: .semibold))
+                        .font(.rounded(big ? 17 : 14, .semibold))
                         .frame(width: big ? nil : 32, height: big ? 42 : 32)
                         .frame(maxWidth: big ? .infinity : nil)
                         .background(on ? (big && index == today ? Color.brand : Color.navy) : Color.card,

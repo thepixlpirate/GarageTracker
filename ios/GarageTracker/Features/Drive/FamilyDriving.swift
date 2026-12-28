@@ -138,7 +138,7 @@ struct FamilyDrivingView: View {
                 ForEach(0..<6) { n in
                     Button { weeksAgo = n } label: {
                         Text(n == 0 ? "This Week" : n == 1 ? "Last Week" : weekTitle(n))
-                            .font(.system(size: 14, weight: weeksAgo == n ? .medium : .regular))
+                            .font(.rounded(14, weeksAgo == n ? .medium : .regular))
                             .foregroundStyle(weeksAgo == n ? Color.white : .primary)
                             .padding(.horizontal, 13).frame(height: 32)
                             .background(weeksAgo == n ? Color.navy : Color.chip, in: Capsule())

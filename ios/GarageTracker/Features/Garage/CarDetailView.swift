@@ -474,7 +474,7 @@ struct CarDetailView: View {
                     ForEach(["insurance", "registration"].filter { kind in !docs.contains { $0.kind == kind } }, id: \.self) { kind in
                         Button { sheet = .document(kind) } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                Image(systemName: CarDocument.symbol(kind)).font(.title2).foregroundStyle(Color.brand)
+                                Image(systemName: CarDocument.symbol(kind)).font(.rounded(22, .bold)).foregroundStyle(Color.brand)
                                 Text("Add \(CarDocument.label(kind).lowercased())").font(.rounded(13, .bold))
                                 Text("Get a heads-up before it runs out").font(.rounded(10)).foregroundStyle(.secondary)
                             }
@@ -783,7 +783,7 @@ struct TripsListView: View {
 
     private func chip(_ id: String, _ title: String) -> some View {
         Button { withAnimation(.snappy) { filter = id } } label: {
-            Text(title).font(.system(size: 15, weight: filter == id ? .semibold : .regular))
+            Text(title).font(.rounded(15, filter == id ? .semibold : .regular))
                 .foregroundStyle(filter == id ? Color.white : .primary)
                 .padding(.horizontal, 14).frame(height: 36)
                 .background(filter == id ? Color.navy : Color.chip, in: Capsule())
@@ -892,7 +892,7 @@ struct RecordRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text([date.formatted(date: .abbreviated, time: .omitted), detail].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption)
+                    .font(.rounded(12))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -940,7 +940,7 @@ struct OdometerDigits: View {
             ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
                 if ch.isNumber {
                     Text(String(ch))
-                        .font(.system(size: 26, weight: .semibold, design: .monospaced))
+                        .font(.rounded(26, .semibold, design: .monospaced))
                         .frame(width: 20, height: 36)
                         .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 1))
