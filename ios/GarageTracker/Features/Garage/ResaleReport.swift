@@ -39,9 +39,6 @@ struct ResaleReportView: View {
                     Text(car.subtitle ?? car.title).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                if let pdf { ShareLink(item: pdf) { Image(systemName: "square.and.arrow.up") } }
-            }
         }
         .task(id: "\(kind.rawValue)\(options.prices)\(options.details)\(options.partNumbers)\(options.shop)\(options.receipts)\(options.include.rawValue)") {
             pdf = ReportPDF.make(car: car, kind: kind, options: options)

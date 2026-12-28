@@ -117,18 +117,51 @@ struct CostReportView: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background((change >= 0 ? Color.red : Color.brand).opacity(0.12), in: Capsule())
             }
-            Chart(spends) { spend in
-                BarMark(x: .value("Month", spend.date, unit: .month), y: .value("Spent", spend.amount * grow))
-                    .foregroundStyle(by: .value("Kind", spend.category.label))
-                    .cornerRadius(4)
+            // Each quarter gets a bar per category, side by side, growing up on load.
+            Chart(quarterBars) { bar in
+                BarMark(x: .value("Quarter", bar.label), y: .value("Spent", bar.amount * grow), width: .ratio(0.8))
+                    .foregroundStyle(by: .value("Kind", bar.kind.label))
+                    .position(by: .value("Kind", bar.kind.label))
+                    .cornerRadius(5)
             }
             .chartForegroundStyleScale(domain: Spend.Category.allCases.map(\.label), range: Spend.Category.allCases.map(\.color))
-            .chartXScale(domain: period.start...max(period.end, period.start.addingTimeInterval(86400 * 28)))
+            .chartXScale(domain: quarterLabels)
+            .chartYScale(domain: 0...max(1, (quarterBars.map(\.amount).max() ?? 1) * 1.1))
             .chartLegend(.hidden)
-            .frame(height: 139)
-            .growIn($grow, key: year)
+            .frame(height: 170)
+            .growIn($grow, key: "\(year)-\(carID?.uuidString ?? "")")
         }
         .card()
+    }
+
+    private struct QuarterBar: Identifiable {
+        let label: String
+        let kind: Spend.Category
+        let amount: Double
+        var id: String { label + kind.rawValue }
+    }
+
+    /// The period split into four 3-month blocks, named by their first month.
+    private var quarterStarts: [Date] {
+        (0..<4).compactMap { Calendar.current.date(byAdding: .month, value: $0 * 3, to: period.start) }
+    }
+
+    private var quarterLabels: [String] {
+        quarterStarts.map { $0.formatted(.dateTime.month(.abbreviated)) }
+    }
+
+    private var quarterBars: [QuarterBar] {
+        let starts = quarterStarts
+        var bars: [QuarterBar] = []
+        for (i, start) in starts.enumerated() {
+            let end = i + 1 < starts.count ? starts[i + 1] : period.end
+            let inQuarter = spends.filter { $0.date >= start && $0.date < end }
+            for kind in Spend.Category.allCases {
+                let amount = inQuarter.filter { $0.category == kind }.reduce(0) { $0 + $1.amount }
+                if amount > 0 { bars.append(QuarterBar(label: quarterLabels[i], kind: kind, amount: amount)) }
+            }
+        }
+        return bars
     }
 
     private var summary: String {
@@ -158,13 +191,13 @@ struct CostReportView: View {
                 HStack(spacing: 3) {
                     ForEach(kinds) { kind in
                         let amount = byKind[kind]?.reduce(0) { $0 + $1.amount } ?? 0
-                        let width = max(4, (geo.size.width - CGFloat(kinds.count) * 3) * amount / max(total, 1))
+                        let width = max(4, (geo.size.width - CGFloat(kinds.count) * 3) * amount / max(total, 1) * max(grow, 0.02))
                         RoundedRectangle(cornerRadius: 6, style: .continuous).fill(kind.color)
                             .frame(width: width)
                             .overlay {
                                 if width > 34 {
                                     Text("\(Int((amount / max(total, 1) * 100).rounded()))%")
-                                        .font(.rounded(11, .bold)).foregroundStyle(.white)
+                                        .font(.rounded(11, .bold)).foregroundStyle(kind.onColor)
                                 }
                             }
                     }
@@ -178,22 +211,28 @@ struct CostReportView: View {
                     NavigationLink {
                         SpendListView(title: kind.label, spends: list, cars: shown)
                     } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .top) {
-                            Image(systemName: kind.symbol)
-                                .font(.rounded(12, .semibold))
-                                .foregroundStyle(kind == .mods || kind == .repair ? .white : Color.brandDeep)
-                                .frame(width: 30, height: 30)
-                                .background(kind.color.opacity(kind == .mods || kind == .repair ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            Text(kind.label).font(.rounded(11)).foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(11)).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 8) {
+                            Image(systemName: kind.symbol).font(.rounded(13, .semibold))
+                            Text(kind.label).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 4)
+                            Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(12, .semibold))
                         }
-                        Text(moneyShort(amount)).font(.rounded(18, .bold))
-                        Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : (list.count == 1 ? "record" : "records"))")
-                            .font(.rounded(10)).foregroundStyle(.secondary)
+                        .foregroundStyle(kind.onColor)
+                        .padding(.horizontal, 14).frame(height: 38)
+                        .frame(maxWidth: .infinity)
+                        .background(kind.color)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(moneyShort(amount)).font(.rounded(20, .bold))
+                            Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : (list.count == 1 ? "record" : "records"))")
+                                .font(.rounded(11)).foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .card(padding: 14, radius: 20)
+                    .background(Color.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
                     }
                     .buttonStyle(.plain)
                 }

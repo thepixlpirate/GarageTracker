@@ -274,13 +274,16 @@ struct Spend: Identifiable, Hashable {
         var color: Color {
             switch self {
             // Shades of blue, light to dark, so they still tell apart on a chart.
-            case .fuel: return Color(red: 0.50, green: 0.72, blue: 0.97)
-            case .service: return Color(red: 0.30, green: 0.52, blue: 0.90)
-            case .repair: return Color(red: 0.16, green: 0.36, blue: 0.75)
-            case .mods: return Color(red: 0.09, green: 0.22, blue: 0.50)
-            case .documents: return Color(red: 0.62, green: 0.80, blue: 0.98)
+            case .fuel: return Color(red: 0.66, green: 0.84, blue: 0.96)
+            case .service: return Color(red: 0.35, green: 0.64, blue: 0.91)
+            case .repair: return Color(red: 0.24, green: 0.50, blue: 0.86)
+            case .mods: return Color(red: 0.16, green: 0.36, blue: 0.79)
+            case .documents: return Color(red: 0.10, green: 0.19, blue: 0.42)
             }
         }
+        /// Text on top of this color: dark on the lightest one, white on the rest.
+        var onColor: Color { self == .fuel ? Color(red: 0.06, green: 0.20, blue: 0.40) : .white }
+
         var symbol: String {
             switch self {
             case .fuel: return "fuelpump.fill"
