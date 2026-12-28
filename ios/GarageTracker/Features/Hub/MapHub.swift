@@ -275,32 +275,27 @@ struct HubPanel<Accessory: View>: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
-                        Capsule()
-                            .fill(Color.secondary.opacity(0.4))
-                            .frame(width: 33, height: 4)
-                            .padding(.top, 8)
-                            .frame(maxWidth: .infinity)
-                        HStack(alignment: .center, spacing: 10) {
-                            // Their photo: tap it for their drives.
-                            Button { drivingFor = person.driver } label: {
-                                PersonAvatar(driver: person.driver, size: 46, ring: .clear)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(person.driver.name)'s drives")
+                        // Room under their photo, which sits in a bump above the panel.
+                        Color.clear.frame(height: 46)
+                        ZStack {
                             Text(person.driver.name)
-                                .font(.rounded(26, .bold))
+                                .font(.rounded(24, .bold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                            Spacer(minLength: 8)
-                            if let battery = person.batteryPct {
-                                let charging = person.charging == true
-                                Label(charging ? "\(Int(battery))% Charging" : "\(Int(battery))%",
-                                      systemImage: BatterySymbol.name(battery, charging: charging))
-                                    .font(.rounded(14, .semibold))
-                                    .foregroundStyle(charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
-                                    .padding(.horizontal, 12).frame(height: 34)
-                                    .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                                .padding(.horizontal, 104)
+                            HStack(spacing: 8) {
+                                if let away = distanceText(person) {
+                                    pill(away, symbol: "mappin", color: .primary)
+                                        .accessibilityLabel("\(away) from you")
+                                }
+                                Spacer(minLength: 0)
+                                if let battery = person.batteryPct {
+                                    let charging = person.charging == true
+                                    pill(charging ? "\(Int(battery))%" : "\(Int(battery))%",
+                                         symbol: BatterySymbol.name(battery, charging: charging),
+                                         color: charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
+                                        .accessibilityLabel(charging ? "Battery \(Int(battery)) percent, charging" : "Battery \(Int(battery)) percent")
+                                }
                             }
                         }
                         .padding(.horizontal, 18)
@@ -404,6 +399,20 @@ struct HubPanel<Accessory: View>: View {
                 InsightsSheet(personId: driver.userId)
             }
             .overlay(alignment: .top) {
+                // Their photo in a bump at the top of the card: tap it for their drives.
+                if let person = selected {
+                    Button { drivingFor = person.driver } label: {
+                        PersonAvatar(driver: person.driver, size: 80, ring: .clear)
+                            .padding(5)
+                            .background(Color.hubBackground, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .offset(y: -40)
+                    .accessibilityLabel("\(person.driver.name)'s drives")
+                    .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .top) {
                 // Sits just above the panel and rides up and down with it.
                 accessory()
                     .padding(.horizontal)
@@ -437,6 +446,31 @@ struct HubPanel<Accessory: View>: View {
         let driving = person.isDriving
         if age < 15 * 60 { return driving ? "Active now • Driving" : "Active now" }
         return "Seen \(Format.ago(person.timestamp))"
+    }
+
+    /// How far they are from you, like "4.2 mi". Nothing for yourself.
+    private func distanceText(_ person: LivePerson) -> String? {
+        guard person.driver.userId != app.profile?.userId,
+              let me = CLLocationManager().location else { return nil }
+        let meters = me.distance(from: CLLocation(latitude: person.latitude, longitude: person.longitude))
+        if Format.usesMiles {
+            let miles = meters / 1609.344
+            if miles < 0.1 { return "\(Int((meters * 3.28084 / 50).rounded() * 50)) ft" }
+            return miles < 10 ? String(format: "%.1f mi", miles) : "\(Int(miles.rounded())) mi"
+        }
+        let km = meters / 1000
+        if km < 0.1 { return "\(Int((meters / 10).rounded() * 10)) m" }
+        return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
+    }
+
+    private func pill(_ text: String, symbol: String, color: Color) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.rounded(14, .semibold))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .padding(.horizontal, 12).frame(height: 34)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
     /// Dragging the top of the panel always moves it.
