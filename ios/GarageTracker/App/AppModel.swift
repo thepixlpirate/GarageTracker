@@ -25,7 +25,9 @@ final class AppModel {
     private(set) var serverURL: URL?
     private(set) var client: APIClient?
 
-    private(set) var live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+    private(set) var live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: []) {
+        didSet { ChargeWatch.note(live.people) }
+    }
     private(set) var vehicles: [GarageVehicle] = []
     private(set) var profile: Profile?
     /// "Connected to garage.example.com", shown briefly after connecting.

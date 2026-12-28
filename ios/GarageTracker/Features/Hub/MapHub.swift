@@ -469,10 +469,17 @@ struct HubPanel<Accessory: View>: View {
         return "Seen \(Format.ago(person.timestamp))"
     }
 
+    /// Where you are: this phone's last spot, or else your own dot on the map.
+    private var myLocation: CLLocation? {
+        if let here = CLLocationManager().location { return here }
+        guard let me = app.live.people.first(where: { $0.driver.userId == app.profile?.userId }) else { return nil }
+        return CLLocation(latitude: me.latitude, longitude: me.longitude)
+    }
+
     /// How far they are from you, like "4.2 mi". Nothing for yourself.
     private func distanceText(_ person: LivePerson) -> String? {
         guard person.driver.userId != app.profile?.userId,
-              let me = CLLocationManager().location else { return nil }
+              let me = myLocation else { return nil }
         let meters = me.distance(from: CLLocation(latitude: person.latitude, longitude: person.longitude))
         if Format.usesMiles {
             let miles = meters / 1609.344
@@ -500,17 +507,17 @@ struct HubPanel<Accessory: View>: View {
     private func bubble(_ text: String, tailX: CGFloat, leading: Bool) -> some View {
         VStack(alignment: leading ? .leading : .trailing, spacing: 0) {
             Triangle()
-                .fill(Color.brand)
+                .fill(Color.card)
                 .frame(width: 16, height: 9)
                 .rotationEffect(.degrees(180))
                 .padding(leading ? .leading : .trailing, tailX - 8)
             Text(text)
                 .font(.rounded(14, .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .multilineTextAlignment(leading ? .leading : .trailing)
                 .fixedSize()
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Color.brand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
         .alignmentGuide(.bottom) { $0[.top] - 6 }
@@ -520,7 +527,7 @@ struct HubPanel<Accessory: View>: View {
 
     /// "43 miles", "250 feet", "1.2 kilometers".
     private func distanceWords(_ person: LivePerson) -> String? {
-        guard let me = CLLocationManager().location else { return nil }
+        guard let me = myLocation else { return nil }
         let meters = me.distance(from: CLLocation(latitude: person.latitude, longitude: person.longitude))
         if Format.usesMiles {
             let miles = meters / 1609.344
@@ -535,16 +542,8 @@ struct HubPanel<Accessory: View>: View {
 
     /// "Charging for 25 min · 41%" or "Not charging · 41%".
     private func batteryWords(_ person: LivePerson, battery: Double, charging: Bool) -> String {
-        let key = "charging.since.\(person.driver.userId)"
-        let defaults = UserDefaults.standard
-        guard charging else {
-            defaults.removeObject(forKey: key)
-            return "Not charging · \(Int(battery))%"
-        }
-        let since = defaults.object(forKey: key) as? Date ?? {
-            defaults.set(person.timestamp, forKey: key)
-            return person.timestamp
-        }()
+        guard charging else { return "Not charging · \(Int(battery))%" }
+        let since = ChargeWatch.since(person.driver.userId) ?? person.timestamp
         let minutes = Int(Date().timeIntervalSince(since) / 60)
         if minutes < 2 { return "Charging now · \(Int(battery))%" }
         let span = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) hr\(minutes % 60 > 0 ? " \(minutes % 60) min" : "")"
