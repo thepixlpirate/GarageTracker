@@ -619,7 +619,8 @@ struct MapScreen: View {
         lookingAt = nil
         hereSince = nil
         streetView = nil
-        fitAll()
+        // Let the card close first, then glide back out (not jump).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { fitAll(smooth: true) }
     }
 
     private func openRoutedPerson() {
@@ -656,7 +657,7 @@ struct MapScreen: View {
     }
 
     /// Zoom out to fit everyone and every vehicle, plus you.
-    private func fitAll() {
+    private func fitAll(smooth: Bool = false) {
         var spots = allSpots
         if let me = CLLocationManager().location?.coordinate { spots.append(me) }
         guard let first = spots.first else { return }
@@ -669,7 +670,12 @@ struct MapScreen: View {
         let width = max(rect.size.width * 1.4, minSide)
         let height = max(rect.size.height * 2.2, minSide)
         let padded = MKMapRect(x: rect.midX - width / 2, y: rect.midY - height * 0.7, width: width, height: height)
-        withAnimation(.easeInOut) { camera = .rect(padded) }
+        if smooth {
+            // A region (same kind as the zoom-in) so MapKit glides between them.
+            withAnimation(.easeInOut(duration: 0.9)) { camera = .region(MKCoordinateRegion(padded)) }
+        } else {
+            withAnimation(.easeInOut) { camera = .rect(padded) }
+        }
     }
 
     private func focus(on coordinate: CLLocationCoordinate2D) {

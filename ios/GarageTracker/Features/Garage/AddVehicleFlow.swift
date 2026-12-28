@@ -110,40 +110,43 @@ struct AddVehicleFlow: View {
 
     private var progress: Double { Double(step.rawValue) / Double(Step.done.rawValue) }
 
-    /// Which of the three parts of adding a vehicle this step is in.
-    private var phase: Int {
-        switch step {
-        case .type: return 1
-        case .brand, .model, .year: return 2
-        default: return 3
-        }
-    }
+    /// Every screen before "All set" counts as a step.
+    private var stepCount: Int { Step.done.rawValue }
+    private var phase: Int { min(step.rawValue + 1, stepCount) }
 
     private var phaseName: String {
         switch step {
-        case .type: return "Add Vehicle"
-        case .brand: return "Brand Selection"
-        case .model: return "Model Selection"
-        case .year: return "Model Year"
+        case .type: return "Vehicle Type"
+        case .brand: return "Make"
+        case .model: return "Model"
+        case .year: return "Year"
+        case .odometer: return "Odometer"
+        case .oil: return "Oil Change"
+        case .airFilter: return "Air Filter"
+        case .tires: return "Tire Rotation"
+        case .driving: return "Driving"
+        case .nickname: return "Nickname"
+        case .whose: return "Whose Vehicle"
+        case .photo: return "Photo"
         case .done: return "All Set"
-        default: return "Details"
         }
     }
 
     private var topBar: some View {
         ZStack {
             VStack(spacing: 10) {
-                Text("[ Step \(phase) of 3 • \(phaseName) ]")
+                Text(step == .done ? "[ \(phaseName) ]" : "[ Step \(phase) of \(stepCount) • \(phaseName) ]")
                     .font(.rounded(12))
                     .foregroundStyle(.white.opacity(0.6))
-                HStack(spacing: 6) {
-                    ForEach(1...3, id: \.self) { n in
+                HStack(spacing: 4) {
+                    ForEach(1...stepCount, id: \.self) { n in
+                        let done = step == .done || n < phase
                         Capsule()
-                            .fill(n == phase ? Color.white.opacity(0.75) : Color.white.opacity(0.18))
-                            .overlay(Capsule().stroke(.white.opacity(n == phase ? 0.5 : 0), lineWidth: 1))
-                            .frame(width: 26, height: 10)
+                            .fill(n == phase && step != .done ? Color.white.opacity(0.85) : done ? Color.white.opacity(0.45) : Color.white.opacity(0.15))
+                            .frame(width: n == phase && step != .done ? 22 : 10, height: 8)
                     }
                 }
+                .animation(.snappy, value: step)
             }
             HStack {
                 Button {
