@@ -152,7 +152,7 @@ final class DriveService {
         let isNew = !codes.isEmpty && joined != car.troubleCodes
         car.troubleCodes = joined
         try? context?.save()
-        if isNew && !obd.isSimulated {
+        if isNew && !obd.isSimulated && CarAlerts.isOn(.engine) {
             Notifier.now(
                 id: "codes-\(car.id)",
                 title: "Check engine: \(car.title)",
@@ -166,7 +166,7 @@ final class DriveService {
         if let fuel = live.fuelPct {
             car.fuelLevelPct = fuel
             car.fuelUpdated = Date()
-            if fuel < 15 && !warnedLowFuel && !obd.isSimulated {
+            if fuel < 15 && !warnedLowFuel && !obd.isSimulated && CarAlerts.isOn(.lowFuel) {
                 warnedLowFuel = true
                 Notifier.now(id: "fuel-\(car.id)", title: "Low fuel", body: "\(car.title) is down to \(Int(fuel))%.", sound: AlertSounds.sound(for: .other))
             }
@@ -385,7 +385,7 @@ enum Notifier {
     /// A reminder's notification at 9 in the morning on its due date.
     static func schedule(_ reminder: ReminderItem) {
         cancel(reminder)
-        guard !reminder.done, reminder.enabled, let due = reminder.dueDate, due > Date() else { return }
+        guard CarAlerts.isOn(.reminders), !reminder.done, reminder.enabled, let due = reminder.dueDate, due > Date() else { return }
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = (reminder.car?.title).map { "Due today for \($0)" } ?? "Due today"
@@ -401,7 +401,7 @@ enum Notifier {
     /// Insurance, registration and the like: a heads-up 30 days and 7 days before it runs out.
     static func schedule(_ document: CarDocument) {
         cancel(document)
-        guard let end = document.endDate else { return }
+        guard CarAlerts.isOn(.paperwork), let end = document.endDate else { return }
         for days in [30, 7, 0] {
             guard let when = Calendar.current.date(byAdding: .day, value: -days, to: end), when > Date() else { continue }
             let content = UNMutableNotificationContent()

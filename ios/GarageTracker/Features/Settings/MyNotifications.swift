@@ -139,6 +139,13 @@ struct MyNotificationsView: View {
             }
             Section {
                 NavigationLink {
+                    CarCareAlertsView()
+                } label: {
+                    row("car.fill", "Car care", "Recalls, check engine, low fuel, service reminders and tire checks")
+                }
+            }
+            Section {
+                NavigationLink {
                     SafetySettingsView()
                 } label: {
                     row("exclamationmark.triangle.fill", "SOS and crash alerts", "Always on. Each person picks who gets theirs")

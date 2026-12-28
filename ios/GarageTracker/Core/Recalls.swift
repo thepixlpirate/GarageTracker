@@ -141,7 +141,7 @@ enum Recalls {
         UserDefaults.standard.set(Date(), forKey: checkedKey(car))
         let fresh = found.filter { !before.contains($0.campaign) }
         // The first check lists the old recalls without a notification.
-        if notify, hadChecked, let first = fresh.first {
+        if notify, hadChecked, CarAlerts.isOn(.recalls), let first = fresh.first {
             let title = fresh.count == 1 ? "Recall for \(car.title)" : "\(fresh.count) recalls for \(car.title)"
             Notifier.now(id: "recall-\(car.id)-\(first.campaign)", title: title, body: first.component.isEmpty ? "Open GarageTracker to see it." : first.component,
                          sound: AlertSounds.sound(for: .other))
