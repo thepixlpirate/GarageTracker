@@ -464,6 +464,9 @@ struct PlaceEditView: View {
     @State private var results: [MKMapItem] = []
     @State private var searching = false
     @State private var locating = false
+    /// A saved place already at this spot (asks "same place?").
+    @State private var sameAs: Place?
+    @State private var saveAnyway = false
     @FocusState private var nameFocused: Bool
 
     init(place: Place, isNew: Bool) {
@@ -551,6 +554,17 @@ struct PlaceEditView: View {
         .task(id: center.map { "\(($0.latitude * 500).rounded()),\(($0.longitude * 500).rounded())" } ?? "") {
             try? await Task.sleep(for: .milliseconds(600))
             await loadNearby()
+        }
+        .alert(sameAs.map { "Same place as \($0.name)?" } ?? "", isPresented: Binding(get: { sameAs != nil }, set: { if !$0 { sameAs = nil } }), presenting: sameAs) { other in
+            Button("Yes, it's \(other.name)") { useExisting(other) }
+            Button("No, save a new place") {
+                saveAnyway = true
+                sameAs = nil
+                save()
+            }
+            Button("Cancel", role: .cancel) { sameAs = nil }
+        } message: { other in
+            Text(sameMessage(other))
         }
         .confirmationDialog("Delete \(place.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -934,8 +948,53 @@ struct PlaceEditView: View {
 
     private func sizeLabel(_ meters: Int) -> String { shortSize(meters) + " across" }
 
+    /// A saved place whose circle this spot falls inside.
+    private func placeAlreadyHere(_ spot: CLLocationCoordinate2D) -> Place? {
+        let here = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
+        return app.places
+            .filter { $0.id != place.id }
+            .map { ($0, here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude))) }
+            .filter { $0.1 <= Double(max($0.0.radiusM, 100)) }
+            .min { $0.1 < $1.1 }?.0
+    }
+
+    /// "Sam and Jordan are both at Work" style hint.
+    private func sameMessage(_ other: Place) -> String {
+        let there = app.live.people.filter { $0.atPlace?.caseInsensitiveCompare(other.name) == .orderedSame }.map { $0.driver.name.components(separatedBy: " ").first ?? $0.driver.name }
+        let newName = place.name.trimmingCharacters(in: .whitespaces)
+        var line = "\(other.name) is already saved here."
+        if !there.isEmpty {
+            line += " " + ListFormatter.localizedString(byJoining: there) + (there.count == 1 ? " is" : " are") + " there now."
+        }
+        line += " If it's the same spot, everyone shares one place, so arrive and leave alerts work for each person"
+        if !newName.isEmpty && newName.caseInsensitiveCompare(other.name) != .orderedSame && other.name.first?.isNumber == true {
+            line += ", and it will be renamed \"\(newName)\"."
+        } else {
+            line += "."
+        }
+        return line
+    }
+
+    /// Keep the one place. An address name gets the nicer name just typed.
+    private func useExisting(_ other: Place) {
+        sameAs = nil
+        let newName = place.name.trimmingCharacters(in: .whitespaces)
+        guard !newName.isEmpty, newName.caseInsensitiveCompare(other.name) != .orderedSame, other.name.first?.isNumber == true else {
+            dismiss(); return
+        }
+        var renamed = other
+        renamed.name = newName
+        Task {
+            do { try await app.savePlace(renamed, isNew: false); dismiss() } catch { self.error = errorText(error) }
+        }
+    }
+
     private func save() {
         guard let center else { return }
+        if isNew && !saveAnyway, let other = placeAlreadyHere(center) {
+            sameAs = other
+            return
+        }
         var next = place
         next.name = place.name.trimmingCharacters(in: .whitespaces)
         next.latitude = center.latitude

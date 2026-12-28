@@ -1104,6 +1104,7 @@ struct ItemDetailView: View {
     @State private var showTracking = false
     @State private var askedHelp = false
     @State private var error: String?
+    @State private var marked = false
     private var tags: TagManager { TagManager.shared }
 
     private var current: TrackedItem { app.items.first { $0.id == item.id } ?? item }
@@ -1124,6 +1125,7 @@ struct ItemDetailView: View {
                         }
                         .frame(height: 180)
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .id("\(spot.latitude),\(spot.longitude)")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(current.name).font(.hubTitle)
@@ -1159,13 +1161,22 @@ struct ItemDetailView: View {
                     HStack(spacing: 10) {
                         Button {
                             Task {
-                                guard let spot = await app.safety.currentLocation() else { return }
-                                do { try await app.markItem(item, at: spot.coordinate) } catch { self.error = errorText(error) }
+                                guard let spot = await app.safety.currentLocation() else {
+                                    error = "Couldn't find where you are. Check that Location is on for GarageTracker."
+                                    return
+                                }
+                                do {
+                                    try await app.markItem(item, at: spot.coordinate)
+                                    withAnimation { marked = true }
+                                    try? await Task.sleep(for: .seconds(3))
+                                    withAnimation { marked = false }
+                                } catch { self.error = errorText(error) }
                             }
                         } label: {
-                            Label("It's here", systemImage: "mappin.and.ellipse")
+                            Label(marked ? "Saved" : "It's with me", systemImage: marked ? "checkmark" : "mappin.and.ellipse")
                         }
                         .buttonStyle(.pill(.soft))
+                        .accessibilityHint("Saves your current spot as where \(current.name) is")
                         if let spot = current.coordinate {
                             Button {
                                 let mapItem = MKMapItem(placemark: MKPlacemark(coordinate: spot))
