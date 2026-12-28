@@ -10,11 +10,25 @@ enum WidgetWriter {
     private static var last: (people: [WidgetSnapshot.Person], cars: [WidgetSnapshot.Car])?
     private static var lastParked: [WidgetSnapshot.Parked]?
 
+    /// "4.2 mi", "350 ft", "12 km".
+    private static func away(_ meters: Double) -> String {
+        if Format.usesMiles {
+            let miles = meters / 1609.344
+            if miles < 0.1 { return "\(Int((meters * 3.28084 / 50).rounded() * 50)) ft" }
+            return miles < 10 ? String(format: "%.1f mi", miles) : "\(Int(miles.rounded())) mi"
+        }
+        let km = meters / 1000
+        if km < 0.1 { return "\(Int((meters / 10).rounded() * 10)) m" }
+        return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
+    }
+
     static func update(_ app: AppModel) {
         var snapshot = WidgetSnapshot()
         snapshot.currencyCode = Units.currencyCode
         snapshot.groupName = app.isDemo ? "Rivera family" : "Family"
         let myID = app.profile?.userId
+        let me: CLLocation? = CLLocationManager().location ?? app.live.people.first { $0.driver.userId == myID }
+            .map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
 
         snapshot.people = app.live.people.map { person in
             WidgetSnapshot.Person(
@@ -24,7 +38,10 @@ enum WidgetWriter {
                 status: status(person),
                 battery: person.batteryPct.map { Int($0) },
                 updated: person.timestamp,
-                isMe: person.driver.userId == myID
+                isMe: person.driver.userId == myID,
+                distance: person.driver.userId == myID ? nil : me.map {
+                    away($0.distance(from: CLLocation(latitude: person.latitude, longitude: person.longitude)))
+                }
             )
         }
         .sorted { !$0.isMe && $1.isMe }

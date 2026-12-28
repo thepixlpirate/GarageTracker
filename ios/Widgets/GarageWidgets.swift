@@ -14,6 +14,8 @@ struct GarageTrackerWidgets: WidgetBundle {
         QuickAddWidget()
         FuelWidget()
         FamilyWidget()
+        FamilyGlanceWidget()
+        UpNextWidget()
         ParkedWidget()
         DriveLiveActivity()
     }
@@ -659,7 +661,7 @@ struct FuelWidgetView: View {
 struct DriveLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DriveActivityAttributes.self) { context in
-            DriveLockScreenView(context: context)
+            DriveActivityContent(context: context)
                 .activityBackgroundTint(Color(red: 0.11, green: 0.17, blue: 0.27).opacity(0.92))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "garagetracker://person/\(context.attributes.userId)"))
@@ -699,6 +701,45 @@ struct DriveLiveActivity: Widget {
             }
             .widgetURL(URL(string: "garagetracker://person/\(context.attributes.userId)"))
         }
+        // The small size is what CarPlay's Dashboard (and the Watch) show.
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// Picks the Lock Screen layout or the compact one for CarPlay.
+struct DriveActivityContent: View {
+    @Environment(\.activityFamily) private var activityFamily
+    let context: ActivityViewContext<DriveActivityAttributes>
+
+    var body: some View {
+        if activityFamily == .small {
+            DriveCarPlayView(context: context)
+        } else {
+            DriveLockScreenView(context: context)
+        }
+    }
+}
+
+/// Big and simple for a car screen: who, how fast, and for how long.
+struct DriveCarPlayView: View {
+    let context: ActivityViewContext<DriveActivityAttributes>
+
+    var body: some View {
+        HStack(spacing: 10) {
+            DriveAvatar(attributes: context.attributes, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(context.attributes.firstName) is driving").font(rounded(15, .bold)).lineLimit(1)
+                Text(timerInterval: context.state.startedAt...Date.distantFuture, countsDown: false)
+                    .font(rounded(12, .semibold)).monospacedDigit().opacity(0.8)
+            }
+            Spacer(minLength: 4)
+            VStack(spacing: 0) {
+                Text("\(context.state.speed)").font(rounded(24, .bold)).monospacedDigit()
+                Text(context.state.speedUnit).font(rounded(10, .semibold)).opacity(0.8)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(12)
     }
 }
 
@@ -745,6 +786,98 @@ struct DriveLockScreenView: View {
         }
         .foregroundStyle(.white)
         .padding(16)
+    }
+}
+
+// MARK: - At a glance (made for CarPlay, works on the Home Screen too)
+
+/// Up to three people, big and simple: who, where, how far.
+struct FamilyGlanceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "FamilyGlanceWidget", provider: StaticProvider()) { entry in
+            FamilyGlanceView(entry: entry)
+        }
+        .configurationDisplayName("Family at a glance")
+        .description("Who's home, who's driving and how far away. Made for CarPlay.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct FamilyGlanceView: View {
+    let entry: SnapshotEntry<PersonIntent>
+
+    var body: some View {
+        let others = entry.snapshot.people.filter { !$0.isMe }
+        VStack(alignment: .leading, spacing: 7) {
+            if others.isEmpty {
+                Image(systemName: "person.2.fill").font(.system(size: 22)).foregroundStyle(brand)
+                Text("Your group shows here").font(rounded(13, .semibold))
+            }
+            ForEach(others.prefix(3)) { person in
+                HStack(spacing: 7) {
+                    Avatar(person: person, size: 26)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(person.firstName).font(rounded(13, .bold)).lineLimit(1)
+                            if let distance = person.distance {
+                                Text(distance).font(rounded(11, .semibold)).foregroundStyle(brand).lineLimit(1)
+                            }
+                        }
+                        Text(person.status).font(rounded(11)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .widgetURL(WidgetLink.map)
+        .containerBackground(for: .widget) { Color(.systemBackground) }
+    }
+}
+
+/// The most urgent job across your vehicles, like "Oil change in 412 mi".
+struct UpNextWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "UpNextWidget", provider: StaticProvider()) { entry in
+            UpNextView(entry: entry)
+        }
+        .configurationDisplayName("Up next for your cars")
+        .description("Whatever is due soonest across your vehicles. Made for CarPlay.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct UpNextView: View {
+    let entry: SnapshotEntry<PersonIntent>
+
+    var body: some View {
+        let order = ["overdue": 0, "soon": 1, "good": 2]
+        let pick = entry.snapshot.cars
+            .compactMap { car in car.due.map { (car, $0) } }
+            .min { (order[$0.1.status] ?? 3, $0.1.life ?? 1) < (order[$1.1.status] ?? 3, $1.1.life ?? 1) }
+        VStack(alignment: .leading, spacing: 6) {
+            if let car = pick?.0, let due = pick?.1 {
+                HStack {
+                    Ring(due: due, size: 40, line: 5)
+                    Spacer()
+                    if due.status == "overdue" {
+                        Text("Due").font(rounded(11, .bold)).foregroundStyle(.red)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(due.title).font(rounded(15, .bold)).lineLimit(1)
+                Text(due.text.replacingOccurrences(of: "Next in about ", with: "In "))
+                    .font(rounded(12, .semibold)).foregroundStyle(due.status == "overdue" ? .red : .secondary).lineLimit(2)
+                Text(car.title).font(rounded(11)).foregroundStyle(.secondary).lineLimit(1)
+            } else {
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(brand)
+                Spacer(minLength: 0)
+                Text("All caught up").font(rounded(15, .bold))
+                Text("Nothing due on your vehicles").font(rounded(12)).foregroundStyle(.secondary)
+            }
+        }
+        .widgetURL(pick.map { WidgetLink.car($0.0.id) } ?? WidgetLink.garage)
+        .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
 

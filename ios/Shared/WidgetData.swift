@@ -13,6 +13,8 @@ struct WidgetSnapshot: Codable {
         let battery: Int?
         let updated: Date
         let isMe: Bool
+        /// How far from you, like "4.2 mi" (nil for yourself).
+        var distance: String? = nil
 
         var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
         var initials: String {
