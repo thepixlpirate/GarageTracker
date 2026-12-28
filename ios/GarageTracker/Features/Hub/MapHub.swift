@@ -265,6 +265,9 @@ struct HubPanel<Accessory: View>: View {
     /// The list is scrolled to its very top.
     @State private var atTop = true
     @State private var drivingFor: Driver?
+    /// The little bubble under the distance or battery pill.
+    @State private var pillBubble: PillBubble?
+    enum PillBubble { case distance, battery }
     private var drag: CGFloat { handleDrag + listDrag }
 
     var body: some View {
@@ -285,8 +288,16 @@ struct HubPanel<Accessory: View>: View {
                                 .padding(.horizontal, 104)
                             HStack(spacing: 8) {
                                 if let away = distanceText(person) {
-                                    pill(away, symbol: "mappin", color: .primary)
-                                        .accessibilityLabel("\(away) from you")
+                                    Button { toggleBubble(.distance) } label: {
+                                        pill(away, symbol: "mappin", color: .primary)
+                                    }
+                                    .buttonStyle(PressableStyle())
+                                    .accessibilityLabel("\(away) from you")
+                                    .overlay(alignment: .bottomLeading) {
+                                        if pillBubble == .distance {
+                                            bubble("\(person.driver.firstName) is \(distanceWords(person) ?? away) from you", tailX: 30, leading: true)
+                                        }
+                                    }
                                 }
                                 Spacer(minLength: 0)
                                 if let battery = person.batteryPct {
@@ -295,10 +306,19 @@ struct HubPanel<Accessory: View>: View {
                                          symbol: BatterySymbol.name(battery, charging: charging),
                                          color: charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
                                         .accessibilityLabel(charging ? "Battery \(Int(battery)) percent, charging" : "Battery \(Int(battery)) percent")
+                                        .onTapGesture { toggleBubble(.battery) }
+                                        .accessibilityAddTraits(.isButton)
+                                        .overlay(alignment: .bottomTrailing) {
+                                            if pillBubble == .battery {
+                                                bubble(batteryWords(person, battery: battery, charging: charging), tailX: 30, leading: false)
+                                            }
+                                        }
                                 }
                             }
                         }
                         .padding(.horizontal, 18)
+                        .zIndex(2)
+                        .onChange(of: person.id) { _, _ in pillBubble = nil }
                     } else {
                         Capsule()
                             .fill(Color.secondary.opacity(0.4))
@@ -347,6 +367,7 @@ struct HubPanel<Accessory: View>: View {
                 .padding(.bottom, 10)
                 .contentShape(Rectangle())
                 .gesture(panelDrag(target: target, full: full))
+                .zIndex(2)
 
                 ScrollViewReader { proxy in
                 ScrollView {
@@ -461,6 +482,73 @@ struct HubPanel<Accessory: View>: View {
         let km = meters / 1000
         if km < 0.1 { return "\(Int((meters / 10).rounded() * 10)) m" }
         return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
+    }
+
+    private func toggleBubble(_ which: PillBubble) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) {
+            pillBubble = pillBubble == which ? nil : which
+        }
+        guard pillBubble == which else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if pillBubble == which { withAnimation(.easeOut(duration: 0.2)) { pillBubble = nil } }
+        }
+    }
+
+    /// A speech bubble that pops (inflates) out of the pill, pointing up at it.
+    private func bubble(_ text: String, tailX: CGFloat, leading: Bool) -> some View {
+        VStack(alignment: leading ? .leading : .trailing, spacing: 0) {
+            Triangle()
+                .fill(Color.brand)
+                .frame(width: 16, height: 9)
+                .rotationEffect(.degrees(180))
+                .padding(leading ? .leading : .trailing, tailX - 8)
+            Text(text)
+                .font(.rounded(14, .semibold))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(leading ? .leading : .trailing)
+                .fixedSize()
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Color.brand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+        .alignmentGuide(.bottom) { $0[.top] - 6 }
+        .transition(.scale(scale: 0.05, anchor: leading ? .topLeading : .topTrailing).combined(with: .opacity))
+        .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { pillBubble = nil } }
+    }
+
+    /// "43 miles", "250 feet", "1.2 kilometers".
+    private func distanceWords(_ person: LivePerson) -> String? {
+        guard let me = CLLocationManager().location else { return nil }
+        let meters = me.distance(from: CLLocation(latitude: person.latitude, longitude: person.longitude))
+        if Format.usesMiles {
+            let miles = meters / 1609.344
+            if miles < 0.1 { return "about \(Int((meters * 3.28084 / 50).rounded() * 50)) feet" }
+            let value = miles < 10 ? String(format: "%.1f", miles) : "\(Int(miles.rounded()))"
+            return "\(value) \(value == "1.0" ? "mile" : "miles")"
+        }
+        let km = meters / 1000
+        if km < 0.1 { return "about \(Int((meters / 10).rounded() * 10)) meters" }
+        return (km < 10 ? String(format: "%.1f", km) : "\(Int(km.rounded()))") + " kilometers"
+    }
+
+    /// "Charging for 25 min · 41%" or "Not charging · 41%".
+    private func batteryWords(_ person: LivePerson, battery: Double, charging: Bool) -> String {
+        let key = "charging.since.\(person.driver.userId)"
+        let defaults = UserDefaults.standard
+        guard charging else {
+            defaults.removeObject(forKey: key)
+            return "Not charging · \(Int(battery))%"
+        }
+        let since = defaults.object(forKey: key) as? Date ?? {
+            defaults.set(person.timestamp, forKey: key)
+            return person.timestamp
+        }()
+        let minutes = Int(Date().timeIntervalSince(since) / 60)
+        if minutes < 2 { return "Charging now · \(Int(battery))%" }
+        let span = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) hr\(minutes % 60 > 0 ? " \(minutes % 60) min" : "")"
+        return "Charging for \(span) · \(Int(battery))%"
     }
 
     private func pill(_ text: String, symbol: String, color: Color) -> some View {
