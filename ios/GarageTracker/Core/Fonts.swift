@@ -1,41 +1,51 @@
+import CoreText
 import SwiftUI
 import UIKit
 
-/// The app's side of Daymark Sans (see Shared/GarageFont.swift): sizes that
-/// follow the iPhone's text size setting, and the system pieces (navigation
-/// titles, segmented pickers) that need UIKit fonts.
+/// Sentient (Indian Type Foundry, from Fontshare) for titles, big numbers and
+/// the setup questions. The font files aren't kept in git: the build Mac
+/// downloads them into Resources/Fonts. If they're missing the app falls back
+/// to Apple's built-in serif, so it always looks right.
 enum AppFonts {
-    nonisolated(unsafe) private static var styled = false
+    /// PostScript names of the Sentient faces that loaded, by weight.
+    nonisolated(unsafe) private static var faces: [String: String] = [:]
+    nonisolated(unsafe) private static var registered = false
 
+    /// Load the bundled font files. Safe to call more than once.
     static func register() {
-        GarageFont.register()
-        guard !styled else { return }
-        styled = true
-        let bar = UINavigationBar.appearance()
-        bar.titleTextAttributes = [.font: uiFont(17, .semibold)]
-        bar.largeTitleTextAttributes = [.font: uiFont(34, .bold)]
-        UIBarButtonItem.appearance().setTitleTextAttributes([.font: uiFont(17, .regular)], for: .normal)
-        UITabBarItem.appearance().setTitleTextAttributes([.font: uiFont(10, .medium)], for: .normal)
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: uiFont(13, .regular)], for: .normal)
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: uiFont(13, .semibold)], for: .selected)
+        guard !registered else { return }
+        registered = true
+        let urls = ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
+            + ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: "Fonts") ?? [] }
+        for url in urls where url.lastPathComponent.lowercased().hasPrefix("sentient") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            guard let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider),
+                  let name = font.postScriptName as String? else { continue }
+            let lower = name.lowercased()
+            if lower.contains("italic") { continue }
+            if lower.hasSuffix("-bold") { faces["bold"] = name }
+            else if lower.hasSuffix("-medium") { faces["medium"] = name }
+            else if lower.hasSuffix("-regular") { faces["regular"] = name }
+        }
     }
 
-    static func uiFont(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
-        let swiftUIWeight: Font.Weight = weight.rawValue >= UIFont.Weight.semibold.rawValue ? .bold
-            : weight.rawValue <= UIFont.Weight.light.rawValue ? .light : .regular
-        if let name = GarageFont.name(for: swiftUIWeight), let font = UIFont(name: name, size: size) { return font }
-        return .systemFont(ofSize: size, weight: weight)
+    static func name(for weight: Font.Weight) -> String? {
+        register()
+        switch weight {
+        case .bold, .heavy, .black, .semibold: return faces["bold"] ?? faces["medium"]
+        case .medium: return faces["medium"] ?? faces["regular"]
+        default: return faces["regular"] ?? faces["medium"]
+        }
     }
+
+    static var available: Bool { name(for: .regular) != nil }
 }
 
 extension Font {
-    /// Daymark Sans, grown with the iPhone's text size setting.
-    static func daymark(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .garageFixed(TextScale.size(size), weight)
-    }
-
-    /// Titles and big numbers (the name stays so every title changes in one place).
+    /// Sentient at a size: regular, medium or bold.
+    /// Titles and big numbers. Now San Francisco (bold) to match the app's look;
+    /// the name stays so every title changes in one place.
     static func sentient(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
-        .garageFixed(TextScale.size(size), .bold)
+        .system(size: TextScale.size(size), weight: weight == .regular ? .semibold : .bold)
     }
 }

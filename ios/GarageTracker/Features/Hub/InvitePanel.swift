@@ -58,7 +58,7 @@ struct InvitePanel: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(AddPersonFlow.pretty(invite.code))
-                    .font(.rounded(30, .bold))
+                    .font(.system(size: 30, weight: .bold, design: .monospaced))
                     .tracking(2)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)

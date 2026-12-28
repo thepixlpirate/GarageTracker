@@ -979,7 +979,7 @@ struct InsightsCalendar: View {
         return Button { tap(day) } label: {
             VStack(spacing: 2) {
                 Text(day.formatted(.dateTime.day()))
-                    .font(.rounded(17, isEdge ? .bold : .regular))
+                    .font(.system(size: 17, weight: isEdge ? .bold : .regular))
                     .foregroundStyle(isEdge ? Color.white : !inMonth || !ok ? Color.secondary.opacity(0.5) : .primary)
                     .frame(width: 36, height: 36)
                     .background(isEdge ? Color.brand : .clear, in: Circle())
@@ -995,7 +995,7 @@ struct InsightsCalendar: View {
 
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.rounded(14, preset == title ? .semibold : .regular))
+            Text(title).font(.system(size: 14, weight: preset == title ? .semibold : .regular))
                 .foregroundStyle(preset == title ? Color.white : .primary)
                 .padding(.horizontal, 12).frame(height: 30)
                 .background(preset == title ? Color.brand : Color.brand.opacity(0.12), in: Capsule())

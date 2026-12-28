@@ -197,7 +197,7 @@ struct GroupSwitcher: View {
                 Spacer()
                 AvatarStack(drivers: members)
                 if selected == id {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand).font(.rounded(20, .semibold))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand).font(.title3)
                 }
             }
             .padding(.horizontal, 16)
@@ -647,7 +647,7 @@ struct HubRow<Icon: View>: View {
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
         }
         .card(padding: 14, radius: 22)
         .contentShape(Rectangle())
@@ -1011,7 +1011,7 @@ struct PersonListRow: View {
                     .padding(.horizontal, 9).frame(height: 24)
                     .background((inTrouble ? Color.red : Color.brand).opacity(0.13), in: Capsule())
             }
-            Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
         }
         .padding(11)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

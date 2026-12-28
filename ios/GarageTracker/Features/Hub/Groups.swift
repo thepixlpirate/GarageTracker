@@ -120,7 +120,7 @@ struct AddPersonFlow: View {
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             if let error {
-                Text(error).foregroundStyle(.red).font(.rounded(13))
+                Text(error).foregroundStyle(.red).font(.footnote)
             }
             Button(action: makeCode) {
                 if working { ProgressView().tint(Color.onStrong) } else { Text(app.usesCloud ? "Get an invite link" : "Get an invite code") }
@@ -365,7 +365,7 @@ struct NewGroupFlow: View {
                             .font(.rounded(13, .semibold))
                             .card()
                     }
-                    if let error { Text(error).foregroundStyle(.red).font(.rounded(13)) }
+                    if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                     Button(action: save) {
                         if working { ProgressView().tint(Color.onStrong) } else { Text("Make the group") }
                     }
@@ -398,7 +398,7 @@ struct NewGroupFlow: View {
                 }
                 Spacer()
                 Image(systemName: sharing == id ? "checkmark.circle.fill" : "circle")
-                    .font(.rounded(22, .bold))
+                    .font(.title2)
                     .foregroundStyle(sharing == id ? Color.brand : .secondary)
             }
             .card(padding: 14, radius: 22)
@@ -901,7 +901,7 @@ struct GroupManageView: View {
                 Text(member.isYou ? "\(member.name) (you)" : member.name)
                 let role = [member.role, member.isAdmin ? "Admin" : nil].compactMap { $0 }.joined(separator: " · ")
                 if !role.isEmpty {
-                    Text(role).font(.rounded(12)).foregroundStyle(.secondary)
+                    Text(role).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }

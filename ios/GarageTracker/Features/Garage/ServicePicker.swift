@@ -104,7 +104,7 @@ struct LogServiceSheet: View {
                             ForEach(Self.filters, id: \.0) { id, title in
                                 let on = filter == id
                                 Button { withAnimation(.snappy) { filter = id } } label: {
-                                    Text(title).font(.rounded(14, on ? .semibold : .regular))
+                                    Text(title).font(.system(size: 14, weight: on ? .semibold : .regular))
                                         .foregroundStyle(on ? Color.white : .primary)
                                         .padding(.horizontal, 12).frame(height: 32)
                                         .background(on ? Color.navy : Color.card, in: Capsule())

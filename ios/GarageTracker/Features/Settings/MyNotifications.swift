@@ -323,7 +323,7 @@ struct WhoGetsMineSection: View {
                         Text(member.name).font(.rounded(14, .semibold)).foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: picked.isEmpty || picked.contains(member.userId) ? "checkmark.circle.fill" : "circle")
-                            .font(.rounded(20, .semibold))
+                            .font(.title3)
                             .foregroundStyle(picked.isEmpty ? Color.brand.opacity(0.45) : picked.contains(member.userId) ? Color.brand : Color.secondary)
                     }
                 }

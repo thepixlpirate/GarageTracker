@@ -853,9 +853,9 @@ private struct VINLookupSheet: View {
             HStack {
                 TextField("17-character VIN", text: $vin)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    .font(.rounded(17))
+                    .font(.body.monospaced())
                 if VINScannerView.isAvailable {
-                    Button { scanning = true } label: { Image(systemName: "barcode.viewfinder").font(.rounded(22, .bold)) }
+                    Button { scanning = true } label: { Image(systemName: "barcode.viewfinder").font(.title2) }
                         .accessibilityLabel("Scan the VIN")
                 }
             }

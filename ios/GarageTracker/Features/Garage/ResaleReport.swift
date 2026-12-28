@@ -51,7 +51,7 @@ struct ResaleReportView: View {
         HStack(spacing: 2) {
             ForEach(ReportKind.allCases, id: \.self) { k in
                 Button { withAnimation(.snappy) { kind = k } } label: {
-                    Text(k.rawValue).font(.rounded(14, kind == k ? .semibold : .regular))
+                    Text(k.rawValue).font(.system(size: 14, weight: kind == k ? .semibold : .regular))
                         .foregroundStyle(kind == k ? Color.white : .primary)
                         .frame(maxWidth: .infinity).frame(height: 34)
                         .background(kind == k ? Color.navy : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -106,7 +106,7 @@ struct ResaleReportView: View {
                     let on = options.include == inc
                     Button { options.include = inc } label: {
                         Text(inc == .services ? "Services" : inc == .mods ? "Mods" : "Services + mods")
-                            .font(.rounded(13, on ? .semibold : .regular))
+                            .font(.system(size: 13, weight: on ? .semibold : .regular))
                             .foregroundStyle(on ? Color.white : .primary)
                             .padding(.horizontal, 12).frame(height: 32)
                             .background(on ? Color.navy : Color.chip, in: Capsule())
@@ -447,7 +447,7 @@ enum ResalePDF {
         _ text: String, at point: CGPoint, size: CGFloat, weight: UIFont.Weight = .regular, color: UIColor = .black,
         serif: Bool = false, width: CGFloat = 520, align: NSTextAlignment = .left, italic: Bool = false
     ) {
-        var font = (serif || italic) ? UIFont.systemFont(ofSize: size, weight: weight) : AppFonts.uiFont(size, weight)
+        var font = UIFont.systemFont(ofSize: size, weight: weight)
         if serif, let descriptor = font.fontDescriptor.withDesign(.serif) { font = UIFont(descriptor: descriptor, size: size) }
         if italic, let descriptor = font.fontDescriptor.withSymbolicTraits(.traitItalic) { font = UIFont(descriptor: descriptor, size: size) }
         let style = NSMutableParagraphStyle()

@@ -112,7 +112,7 @@ struct LookMarker: View {
                     ZStack {
                         color
                         Text(initials)
-                            .font(.rounded(size * 0.4, .semibold))
+                            .font(.system(size: size * 0.4, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                 }
@@ -171,7 +171,7 @@ struct MakeBadge: View {
                 .overlay(Circle().stroke(color, lineWidth: max(2.5, size * 0.08)))
         } else {
             Text(make.uppercased())
-                .font(.rounded(size * 0.32, .bold))
+                .font(.system(size: size * 0.32, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -273,7 +273,7 @@ struct MyLookSection: View {
                 Spacer()
                 if app.myPhoto != nil {
                     Button("Remove", role: .destructive) { Task { await app.removeMyPhoto() } }
-                        .font(.rounded(15))
+                        .font(.subheadline)
                 }
             }
             .buttonStyle(.borderless)
@@ -343,7 +343,7 @@ struct MyLookSection: View {
             }
 
             if let problem {
-                Text(problem).font(.rounded(13)).foregroundStyle(Color.important)
+                Text(problem).font(.footnote).foregroundStyle(Color.important)
             }
         } header: {
             Text("My look")
@@ -467,7 +467,7 @@ struct PhotoCropView: View {
                         .onEnded { _ in lastZoom = zoom; lastOffset = offset })
             )
             Text("Drag to move. Pinch to zoom in on one face.")
-                .font(.rounded(13)).foregroundStyle(.white.opacity(0.7))
+                .font(.footnote).foregroundStyle(.white.opacity(0.7))
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

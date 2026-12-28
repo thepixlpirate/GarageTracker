@@ -728,7 +728,7 @@ private struct MarkerLabel: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.rounded(12, .semibold))
+            .font(.caption.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -790,7 +790,7 @@ struct ParkedCarMarker: View {
             .overlay(Circle().stroke(.white, lineWidth: 3))
             .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
             Text(car.title + (car.parkedAt.map { " · parked " + Format.ago($0) } ?? ""))
-                .font(.rounded(12, .semibold))
+                .font(.caption.weight(.semibold))
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -995,7 +995,7 @@ struct DroppedPinCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title ?? "Dropped pin")
-                        .font(.rounded(20, .bold))
+                        .font(.title3.bold())
                         .lineLimit(2)
                     if let distance {
                         Label(distance, systemImage: "arrow.triangle.turn.up.right.circle")
@@ -1011,7 +1011,7 @@ struct DroppedPinCard: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.rounded(17, .semibold))
+                        .font(.headline)
                         .padding(10)
                         .background(Circle().fill(.quaternary))
                 }
@@ -1041,7 +1041,7 @@ struct DroppedPinCard: View {
             .controlSize(.large)
             if !app.hasFamily {
                 Text("Save places to get arrive and leave alerts.")
-                    .font(.rounded(13))
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }

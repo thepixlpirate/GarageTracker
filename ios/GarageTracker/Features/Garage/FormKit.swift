@@ -115,7 +115,7 @@ struct CheckChip: View {
                 else if let symbol { Image(systemName: symbol).font(.rounded(13)) }
                 Text(title)
             }
-            .font(.rounded(15, selected ? .semibold : .regular))
+            .font(.system(size: 15, weight: selected ? .semibold : .regular))
             .foregroundStyle(selected ? Color.white : .primary)
             .padding(.horizontal, 14).frame(height: 36)
             .background(selected ? Color.navy : Color.card, in: Capsule())

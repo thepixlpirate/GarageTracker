@@ -124,7 +124,7 @@ struct PersonAvatar: View {
             ZStack {
                 Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
                 Text(driver.initials)
-                    .font(.rounded(size * 0.4, .semibold))
+                    .font(.system(size: size * 0.4, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
@@ -168,8 +168,8 @@ struct StatPill: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).foregroundStyle(tint)
-            Text(value).font(.rounded(17, .semibold))
-            Text(label).font(.rounded(11)).foregroundStyle(.secondary).textCase(.uppercase)
+            Text(value).font(.headline)
+            Text(label).font(.caption2).foregroundStyle(.secondary).textCase(.uppercase)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -295,7 +295,7 @@ struct LabeledField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label)
-                .font(.rounded(12))
+                .font(.caption)
                 .foregroundStyle(.secondary)
             TextField(label, text: $text, prompt: Text(prompt ?? ""), axis: axis)
                 .keyboardType(keyboard)

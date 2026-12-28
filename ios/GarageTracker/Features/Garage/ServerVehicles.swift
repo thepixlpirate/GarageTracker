@@ -34,9 +34,9 @@ struct VehicleCard: View {
                     .frame(height: 139)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(vehicle.title).font(.rounded(20, .bold)).foregroundStyle(.white)
+                    Text(vehicle.title).font(.title3.bold()).foregroundStyle(.white)
                     if let subtitle = vehicle.subtitle {
-                        Text(subtitle).font(.rounded(15)).foregroundStyle(.white.opacity(0.85))
+                        Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.85))
                     }
                 }
                 .padding(11)
@@ -68,7 +68,7 @@ struct VehicleCard: View {
                         Label(Format.economy(lPer100km: economy), systemImage: "leaf")
                     }
                 }
-                .font(.rounded(13))
+                .font(.footnote)
                 .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 11)

@@ -70,7 +70,7 @@ struct DriveEventBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.rounded(size * 0.42, .semibold))
+            .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(glyph)
             .frame(width: size, height: size)
             .background(color, in: Circle())

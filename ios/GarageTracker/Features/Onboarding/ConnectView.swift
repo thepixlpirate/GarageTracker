@@ -178,7 +178,7 @@ struct ConnectView: View {
                     Section {
                         LabeledContent("Server", value: server?.host ?? "")
                         TextField("Code", text: $code)
-                            .font(.rounded(22, .semibold))
+                            .font(.system(size: 22, weight: .semibold, design: .monospaced))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .submitLabel(.go)
@@ -321,13 +321,13 @@ struct PairConfirmView: View {
                     .foregroundStyle(Color.brand)
                     .padding(.top, 32)
                 Text("Sign in to your server?")
-                    .font(.rounded(22, .bold))
+                    .font(.title2.bold())
                 Text(link.server.host ?? link.server.absoluteString)
-                    .font(.rounded(17, .semibold))
+                    .font(.headline)
                     .foregroundStyle(.secondary)
                 if app.isConnected {
                     Text("This phone will switch from the server it's signed in to now.")
-                        .font(.rounded(13))
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -342,7 +342,7 @@ struct PairConfirmView: View {
                 } label: {
                     HStack {
                         if busy { ProgressView().tint(.white) }
-                        Text("Sign in").font(.rounded(17, .semibold))
+                        Text("Sign in").font(.headline)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)

@@ -95,8 +95,6 @@ targets:
         excludes:
           - "Info.plist"
       - path: GarageTracker/Core/APIClient.swift
-      - path: Shared/GarageFont.swift
-      - path: Shared/Fonts
     dependencies:
       - package: QRCodeGenerator
     entitlements:
