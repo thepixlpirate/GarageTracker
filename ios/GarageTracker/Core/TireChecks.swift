@@ -61,7 +61,8 @@ enum TireChecks {
         let shown = Units.fahrenheit ? "\(coldest)°F" : "\(Int(((Double(coldest) - 32) * 5 / 9).rounded()))°C"
         Notifier.now(id: "tires-cold-\(Int(Date().timeIntervalSince1970 / 86400))",
                      title: "Cold night ahead: check your tires",
-                     body: "It's dropping to about \(shown). Tires lose pressure in the cold, so give them a quick check.")
+                     body: "It's dropping to about \(shown). Tires lose pressure in the cold, so give them a quick check.",
+                     sound: AlertSounds.sound(for: .carCare))
     }
 }
 

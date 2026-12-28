@@ -66,6 +66,7 @@ struct SOSFlowView: View {
         .fontDesign(.default)
         .interactiveDismissDisabled(stage == .counting)
         .sheet(isPresented: $showInfo) { SOSIntroView() }
+        .onDisappear { SOSFlashlight.shared.stop() }
         .sheet(isPresented: $texting) {
             MessageComposer(recipients: safety.contacts.map(\.phone), text: textBody).ignoresSafeArea()
         }
@@ -347,8 +348,23 @@ struct SOSFlowView: View {
                         .background(Color.brand, in: Capsule())
                 }
                 .disabled(!MFMessageComposeViewController.canSendText())
+                if SOSFlashlight.shared.isAvailable {
+                    Button { SOSFlashlight.shared.toggle() } label: {
+                        Label(SOSFlashlight.shared.isOn ? "Stop flashing" : "Flash my light",
+                              systemImage: SOSFlashlight.shared.isOn ? "flashlight.off.fill" : "flashlight.on.fill")
+                            .font(.rounded(14, .bold))
+                            .foregroundStyle(SOSFlashlight.shared.isOn ? Color.black : .white)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(SOSFlashlight.shared.isOn ? Color.yellow : Color.navy, in: Capsule())
+                    }
+                    if SOSFlashlight.shared.isOn {
+                        Text("Flashing SOS. Keep this screen open: iPhone stops the light if you lock it or leave the app.")
+                            .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }
                 Button {
                     Task {
+                        SOSFlashlight.shared.stop()
                         if !practice { await safety.imOK() }
                         dismiss()
                     }

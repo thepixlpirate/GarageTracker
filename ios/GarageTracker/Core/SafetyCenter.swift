@@ -280,7 +280,7 @@ final class SafetyCenter {
         let content = UNMutableNotificationContent()
         content.title = "Were you in a crash?"
         content.body = "Open GarageTracker and tap I'm OK, or your family is alerted in a minute."
-        content.sound = .default
+        content.sound = AlertSounds.sound(for: .crash)
         content.interruptionLevel = .timeSensitive
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "crash-check", content: content, trigger: nil))
         crashTask = Task { @MainActor [weak self] in
@@ -331,7 +331,9 @@ final class SafetyCenter {
         let myId = app.profile?.userId
         // A local notification for new urgent alerts about someone else.
         for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {
-            Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message)
+            let kind: AlertSounds.Kind = event.kind == "crash" ? .crash : .sos
+            Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message,
+                         sound: AlertSounds.sound(for: kind), timeSensitive: true)
         }
         // Someone else's SOS: full screen, with an alarm, until it's closed.
         if let open = incomingSOS, let now = fresh.first(where: { $0.id == open.id }), !now.isUrgent {
@@ -341,7 +343,7 @@ final class SafetyCenter {
         } else if incomingSOS == nil,
                   let alert = fresh.first(where: { $0.isUrgent && $0.userId != myId && !closedAlerts.contains($0.id) }) {
             incomingSOS = alert
-            PhoneRinger.shared.start(seconds: 20)
+            PhoneRinger.shared.start(seconds: 20, sound: AlertSounds.chosen(alert.kind == "crash" ? .crash : .sos))
         }
         // "Ring phone": a family member is trying to find this phone.
         if let myId {
@@ -351,8 +353,9 @@ final class SafetyCenter {
                 if NotifyPrefs.ringAllowed(from: ring.userId) {
                     ringingFrom = ring.name
                     ringingId = ring.id
-                    PhoneRinger.shared.start()
-                    Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) is ringing your phone", body: "Tap to stop the sound.")
+                    PhoneRinger.shared.start(sound: AlertSounds.chosen(.ring))
+                    Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) is ringing your phone", body: "Tap to stop the sound.",
+                                 sound: AlertSounds.sound(for: .ring))
                 } else {
                     Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) tried to ring your phone", body: "You turned off ringing for them in Settings › Notifications.")
                 }

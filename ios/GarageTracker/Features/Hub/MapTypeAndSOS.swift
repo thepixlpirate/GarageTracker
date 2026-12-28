@@ -134,6 +134,8 @@ struct SOSIntroView: View {
         ("exclamationmark.shield.fill", "For when you feel unsafe", "SOS is for emergencies, or any time you need your group to know right away that something's wrong."),
         ("hand.tap.fill", "Tap, then 10 seconds", "Tap the red SOS button. Your phone buzzes through a 10-second countdown; slide to cancel if it was a mistake."),
         ("bell.and.waves.left.and.right.fill", "Your group is told", "Everyone in your group gets an alert with where you are, and it stays on their map until you say you're safe. You can text your emergency contacts or call 911 from the same screen."),
+        ("flashlight.on.fill", "Flash your light", "Tap \"Flash my light\" to blink your flashlight in the SOS pattern so people nearby can spot you. Keep the screen open: iPhone turns the light off when you lock it or leave the app."),
+        ("speaker.wave.3.fill", "Heard even on silent", "In Settings › Notifications › Sounds, turn on \"Bypass Focus and silent mode\" so SOS and crash alerts from your group still make a sound. Tip: iPhone's LED Flash for Alerts (Settings › Accessibility › Audio & Visual) flashes your light for alerts too."),
     ]
 
     var body: some View {

@@ -68,6 +68,21 @@ struct SafetySettingsView: View {
                     .disabled(previewCountdown != nil)
                 }
 
+                CardSection(symbol: "speaker.wave.3.fill", title: "Hearing alerts",
+                            footer: "SOS and crash alerts can play even when your phone is on silent or in a Focus. \"Flash my light\" on the SOS screen blinks your flashlight in the SOS pattern while the screen is open. iPhone's LED Flash for Alerts (in Accessibility) can also flash your light for alerts.") {
+                    NavigationLink { NotificationSoundsView() } label: {
+                        CardRow(symbol: "music.note", title: "Alert sounds", detail: "Pick sounds, bypass silent mode", chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    CardDivider()
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        CardRow(symbol: "flashlight.on.fill", tint: .orange, title: "LED Flash for Alerts", detail: "Settings › Accessibility › Audio & Visual", chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 CardSection(symbol: "steeringwheel", title: "While driving",
                             footer: "If your phone feels a hard impact while you're driving and the car stops, GarageTracker asks if you're OK. If you don't answer within a minute, your group gets your location. It can't detect every crash and doesn't call 911.") {
                     Toggle(isOn: $crashDetection) {

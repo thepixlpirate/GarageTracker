@@ -88,10 +88,10 @@ enum ActivityNotifier {
                     ? (NotifyPrefs.categories.first { $0.id == item.category }?.includesYou == true && NotifyPrefs.isOn(item.category, me))
                     : NotifyPrefs.isOn(item.category, item.userId)
                 if wants {
-                    // Low battery gets its own chime, but waits for Focus like other news.
-                    let battery = item.category == "low_battery"
+                    // Each kind of news has its own sound (Settings › Notifications ›
+                    // Sounds), and waits for Focus like other news.
                     Notifier.now(id: "activity-\(item.id)", title: item.title, body: item.body,
-                                 sound: battery ? Notifier.lowBatterySound : .default)
+                                 sound: AlertSounds.sound(for: .forCategory(item.category)))
                 }
             }
         }
@@ -110,6 +110,13 @@ struct MyNotificationsView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink {
+                    NotificationSoundsView()
+                } label: {
+                    row("music.note", "Sounds", "A sound for each kind of alert, and silent-mode override for emergencies")
+                }
+            }
             Section {
                 ForEach(NotifyPrefs.categories) { category in
                     NavigationLink {
