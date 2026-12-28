@@ -10,7 +10,10 @@ struct GarageTrackerApp: App {
     @AppStorage("appearance") private var appearance = "light"
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    init() { AppFonts.register() }
+    init() {
+        AppFonts.register()
+        PlaceLook.migrate()
+    }
 
     @MainActor static func applyLook(_ look: String) {
         let style: UIUserInterfaceStyle = look == "light" ? .light : look == "dark" ? .dark : .unspecified

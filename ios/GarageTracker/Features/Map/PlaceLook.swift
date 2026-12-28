@@ -87,10 +87,44 @@ enum PlaceLook {
     static let artNames: [String] = (1...24).flatMap { n in ["placeart-\(n)", "placeart-house\(n)"] }
         .filter { UIImage(named: $0) != nil }
 
-    /// Looks are kept on this phone only. A look picked from someone's card
-    /// is just for that person, so the same place can look different for each.
+    /// Looks are kept on this phone only. A place has one look, the same on
+    /// every card, in Places and in its editor, wherever it was picked.
     static func key(_ placeId: Int, person: Int? = nil) -> String {
-        person.map { "placeLook.\(placeId).p\($0)" } ?? "placeLook.\(placeId)"
+        "placeLook.\(placeId)"
+    }
+
+    /// Once at launch: older versions kept a look per person; make one the
+    /// place's own look so it shows everywhere.
+    static func migrate() {
+        let ids = Set(UserDefaults.standard.dictionaryRepresentation().keys.compactMap { key -> Int? in
+            let parts = key.split(separator: ".")
+            guard parts.count == 3, parts[0] == "placeLook", parts[2].hasPrefix("p") else { return nil }
+            return Int(parts[1])
+        })
+        for id in ids where UserDefaults.standard.string(forKey: "placeLook.\(id)") == nil { _ = adoptOld(id) }
+        for id in ids {
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("placeLook.\(id).p") {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
+
+    private static func adoptOld(_ placeId: Int) -> String? {
+        let defaults = UserDefaults.standard
+        let prefix = "placeLook.\(placeId).p"
+        guard let oldKey = defaults.dictionaryRepresentation().keys.sorted().first(where: { $0.hasPrefix(prefix) }),
+              let look = defaults.string(forKey: oldKey) else { return nil }
+        defaults.set(look, forKey: "placeLook.\(placeId)")
+        if look == "photo", let person = Int(oldKey.dropFirst(prefix.count)) {
+            let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            let old = folder.appendingPathComponent("place-\(placeId)-p\(person).jpg")
+            if FileManager.default.fileExists(atPath: old.path) {
+                try? FileManager.default.removeItem(at: photoFile(placeId))
+                try? FileManager.default.moveItem(at: old, to: photoFile(placeId))
+            }
+        }
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) { defaults.removeObject(forKey: key) }
+        return look
     }
     /// Bumped on every change, so every marker of a place redraws right away.
     static let versionKey = "placeLook.version"
@@ -98,14 +132,11 @@ enum PlaceLook {
     static func photoFile(_ placeId: Int, person: Int? = nil) -> URL {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appendingPathComponent(person.map { "place-\(placeId)-p\($0).jpg" } ?? "place-\(placeId).jpg")
+        return folder.appendingPathComponent("place-\(placeId).jpg")
     }
 
     /// Which look to use: this person's own pick for the place, else the place's.
-    static func owner(_ place: Place, person: Int?) -> Int? {
-        guard let person, UserDefaults.standard.string(forKey: key(place.id, person: person)) != nil else { return nil }
-        return person
-    }
+    static func owner(_ place: Place, person: Int?) -> Int? { nil }
 
     /// A new place's look was picked before it had an id: give it to the saved place.
     static func move(from oldId: Int, to newId: Int) {
@@ -137,7 +168,6 @@ enum PlaceLook {
 
     /// The chosen look, or a sensible one from the name ("Home", "Work").
     static func current(_ place: Place, person: Int? = nil) -> String {
-        if let person, let saved = UserDefaults.standard.string(forKey: key(place.id, person: person)) { return saved }
         if let saved = UserDefaults.standard.string(forKey: key(place.id)) { return saved }
         let name = place.name.lowercased()
         if name.contains("home") { return "home-blue" }
@@ -205,7 +235,7 @@ struct PlaceIconBadge: View {
 struct PlaceLookPicker: View {
     @Environment(\.dismiss) private var dismiss
     let place: Place
-    /// Set when picked from someone's card: the look is for them only.
+    /// Set when picked from someone's card (the look still changes everywhere).
     var personId: Int? = nil
     var personName: String? = nil
     var saved: () -> Void = {}
@@ -213,9 +243,6 @@ struct PlaceLookPicker: View {
     @State private var group = PlaceLook.groups[0].id
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photo: UIImage?
-    /// Picked from someone's card: use it for the place everywhere (on), or
-    /// just on that person's card (off).
-    @State private var forEveryone = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -237,21 +264,7 @@ struct PlaceLookPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Choose how \(place.name.isEmpty ? "this place" : place.name) looks").font(.sentient(23, .bold))
-                    if let personName {
-                        Toggle(isOn: $forEveryone) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Use it everywhere").font(.rounded(15, .semibold))
-                                Text(forEveryone
-                                     ? "\(place.name.isEmpty ? "This place" : place.name) looks like this in Places and on everyone's card."
-                                     : "Only on \(personName)'s card. \(place.name.isEmpty ? "The place" : place.name) keeps its own look everywhere else.")
-                                    .font(.rounded(12)).foregroundStyle(.secondary)
-                            }
-                        }
-                        .tint(Color.brand)
-                        .padding(12)
-                        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    Text("Pictures are kept on this phone. Everyone in your group picks their own.")
+                    Text("Changes it everywhere: Places, the place's page and every card. Kept on this phone; everyone in your group picks their own.")
                         .font(.rounded(13)).foregroundStyle(.secondary)
                     let options = PlaceLook.groups.first { $0.id == group }?.options ?? []
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
@@ -291,20 +304,7 @@ struct PlaceLookPicker: View {
                     }
                     Button("Save this look") {
                         let defaults = UserDefaults.standard
-                        if let personId, forEveryone {
-                            // The place's own look, and this person no longer differs from it.
-                            defaults.set(choice, forKey: PlaceLook.key(place.id))
-                            defaults.removeObject(forKey: PlaceLook.key(place.id, person: personId))
-                            if choice == "photo" {
-                                let mine = PlaceLook.photoFile(place.id, person: personId), shared = PlaceLook.photoFile(place.id)
-                                if FileManager.default.fileExists(atPath: mine.path) {
-                                    try? FileManager.default.removeItem(at: shared)
-                                    try? FileManager.default.moveItem(at: mine, to: shared)
-                                }
-                            }
-                        } else {
-                            defaults.set(choice, forKey: PlaceLook.key(place.id, person: personId))
-                        }
+                        defaults.set(choice, forKey: PlaceLook.key(place.id))
                         defaults.set(defaults.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
                         saved()
                         dismiss()
@@ -319,8 +319,6 @@ struct PlaceLookPicker: View {
         .fontDesign(.default)
         .onAppear {
             choice = PlaceLook.current(place, person: personId)
-            // Already set just for this person: keep it that way unless they switch.
-            forEveryone = PlaceLook.owner(place, person: personId) == nil
             photo = UIImage(contentsOfFile: PlaceLook.photoFile(place.id, person: PlaceLook.owner(place, person: personId) ?? personId).path)
             if choice.hasPrefix("placeart-3d-") { group = "3D" }
             else if choice == "photo" || choice.hasPrefix("placeart-") { group = "Mine" }
