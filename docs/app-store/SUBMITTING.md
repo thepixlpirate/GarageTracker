@@ -152,6 +152,18 @@ If they reject it, the message names a rule. The usual ones for an app like this
 Answer in **App Store Connect → Resolution Center**. You only upload again if they ask for a
 change (send it to me and I'll fix it).
 
+## Extra: let SOS and crash alerts sound on silent (Critical Alerts)
+
+The app's "Bypass Focus and silent mode" switch needs Apple's **Critical Alerts** permission.
+Without it, SOS and crash alerts still break through Focus (Time Sensitive), but not the mute
+switch.
+
+1. Ask Apple: <https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/>
+   Say: "GarageTracker is a family safety app. Only SOS and possible-crash alerts from a user's own
+   group use critical alerts, and users opt in with a switch. All other alerts are normal."
+2. When Apple approves it, tell me. I'll add the permission to the app (adding it before approval
+   stops the app from building for the App Store).
+
 ## Step 11: Launch, then updates
 
 - Once approved, click **Release This Version**.
