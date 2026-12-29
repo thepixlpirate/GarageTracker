@@ -658,25 +658,33 @@ struct MapScreen: View {
         withAnimation(.easeInOut) { camera = .userLocation(fallback: .automatic) }
     }
 
-    /// Zoom out to fit everyone and every vehicle, plus you.
+    /// Fit every member of the group on the map, centered in the open part
+    /// of the map (below the top buttons and above the panel).
     private func fitAll(smooth: Bool = false) {
-        var spots = allSpots
-        if let me = CLLocationManager().location?.coordinate { spots.append(me) }
+        var spots = shownPeople.map(\.coordinate)
+        if spots.isEmpty { spots = allSpots }
+        if spots.isEmpty, let me = CLLocationManager().location?.coordinate { spots = [me] }
         guard let first = spots.first else { return }
         var rect = MKMapRect(origin: MKMapPoint(first), size: MKMapSize(width: 0, height: 0))
         for spot in spots.dropFirst() {
             rect = rect.union(MKMapRect(origin: MKMapPoint(spot), size: MKMapSize(width: 0, height: 0)))
         }
-        // Leave room around the edges (and for the panel), not closer than a few streets.
-        let minSide = 2_000.0 * MKMapPointsPerMeterAtLatitude(first.latitude)
-        let width = max(rect.size.width * 1.4, minSide)
-        let height = max(rect.size.height * 2.2, minSide)
-        let padded = MKMapRect(x: rect.midX - width / 2, y: rect.midY - height * 0.7, width: width, height: height)
+        // The open strip of map is about the top 40% of the screen, between the
+        // group button and the panel, and the buttons take the right edge.
+        let perMeter = MKMapPointsPerMeterAtLatitude(first.latitude)
+        let minSide = 600.0 * perMeter
+        let screen = UIScreen.main.bounds.size
+        let aspect = screen.height / max(screen.width, 1)
+        var width = max(rect.size.width, minSide) / 0.72
+        var height = max(rect.size.height, minSide) / 0.36
+        // Match the screen's shape so MapKit doesn't re-center it.
+        if height < width * aspect { height = width * aspect } else { width = height / aspect }
+        // Content sits a third of the way down; nudge left of the buttons.
+        let padded = MKMapRect(x: rect.midX - width * 0.46, y: rect.midY - height * 0.34, width: width, height: height)
         if smooth {
-            // A region (same kind as the zoom-in) so MapKit glides between them.
             withAnimation(.easeInOut(duration: 0.9)) { camera = .region(MKCoordinateRegion(padded)) }
         } else {
-            withAnimation(.easeInOut) { camera = .rect(padded) }
+            withAnimation(.easeInOut(duration: 0.6)) { camera = .rect(padded) }
         }
     }
 
