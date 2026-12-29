@@ -33,6 +33,11 @@ struct SOSFlowView: View {
     @State private var pickingContact = false
 
     private var safety: SafetyCenter { app.safety }
+    /// Light or dark, as set on the phone itself.
+    static var phoneScheme: ColorScheme {
+        UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+    }
+
     private var family: [Driver] { app.peopleOnMap.map(\.driver).filter { $0.userId != app.profile?.userId } }
     private var reach: Int { (app.hasFamily ? family.count : 0) + safety.contacts.count }
 
@@ -62,7 +67,9 @@ struct SOSFlowView: View {
             }
         }
         .background((stage == .counting ? Color.black : Color.hubBackground).ignoresSafeArea())
-        .preferredColorScheme(stage == .counting ? .dark : nil)
+        // Dark only while counting down. Going back sets the phone's own look
+        // again (leaving it unset kept the page stuck in dark).
+        .preferredColorScheme(stage == .counting ? .dark : Self.phoneScheme)
         .fontDesign(.rounded)
         .interactiveDismissDisabled(stage == .counting)
         .sheet(isPresented: $showInfo) { SOSIntroView() }
@@ -132,14 +139,15 @@ struct SOSFlowView: View {
             .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } }
             Spacer()
             VStack(spacing: 10) {
-                if !family.isEmpty && app.hasFamily {
-                    AvatarStack(drivers: Array(family.prefix(5)), size: 44)
+                if reach == 0 {
+                    Text("Invite people to your group or add emergency contacts so your SOS reaches someone. You can always call 911.")
+                        .font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .padding(.horizontal, 25)
+                } else {
+                    recipientsCard(onDark: false,
+                                   title: "Your location & live status will be sent to",
+                                   footer: "Your SOS will go to \(reach) \(reach == 1 ? "person" : "people").")
                 }
-                Text(reach == 0
-                     ? "Invite people to your group or add emergency contacts so your SOS reaches someone. You can always call 911."
-                     : "Your SOS will go to \(reach) \(reach == 1 ? "person" : "people")")
-                    .font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .padding(.horizontal, 25)
             }
             .padding(.bottom, 20)
             Button {
@@ -263,12 +271,19 @@ struct SOSFlowView: View {
         .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse.toggle() } }
     }
 
-    /// Who the SOS goes to, as name chips on a glass card.
     private var recipients: some View {
+        recipientsCard(onDark: true, title: "Your location & live status will be sent to\(app.hasFamily && !family.isEmpty ? " your group" : "").", footer: alertLine)
+    }
+
+    /// Who the SOS goes to, as name chips on a glass card. Used before
+    /// sending (light or dark) and during the countdown (dark).
+    private func recipientsCard(onDark: Bool, title: String, footer: String) -> some View {
         let people = app.hasFamily ? family : []
+        let ink: Color = onDark ? .white : .primary
+        let glass: Color = onDark ? .white : .primary
         return VStack(spacing: 10) {
-            Text("Your location & live status will be sent to\(people.isEmpty ? "" : " your group").")
-                .font(.rounded(15, .medium)).foregroundStyle(.white)
+            Text(title)
+                .font(.rounded(15, .medium)).foregroundStyle(ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if !people.isEmpty || !safety.contacts.isEmpty {
@@ -281,24 +296,24 @@ struct SOSFlowView: View {
                                         // Green when their phone checked in lately.
                                         if let seen = person.seenAt, Date().timeIntervalSince(seen) < 600 {
                                             Circle().fill(.green).frame(width: 9, height: 9)
-                                                .overlay(Circle().stroke(Color(red: 0.2, green: 0.05, blue: 0.05), lineWidth: 1.5))
+                                                .overlay(Circle().stroke(onDark ? Color(red: 0.2, green: 0.05, blue: 0.05) : Color.white, lineWidth: 1.5))
                                         }
                                     }
-                                Text(person.name).font(.rounded(14, .semibold)).foregroundStyle(.white).lineLimit(1)
+                                Text(person.name).font(.rounded(14, .semibold)).foregroundStyle(ink).lineLimit(1)
                             }
                             .padding(.leading, 5).padding(.trailing, 12).padding(.vertical, 5)
-                            .background(.white.opacity(0.08), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.15), lineWidth: 1))
+                            .background(glass.opacity(0.07), in: Capsule())
+                            .overlay(Capsule().stroke(glass.opacity(0.14), lineWidth: 1))
                         }
                         ForEach(safety.contacts) { contact in
                             HStack(spacing: 7) {
                                 Image(systemName: "phone.fill").font(.rounded(11, .bold)).foregroundStyle(.white)
-                                    .frame(width: 26, height: 26).background(.white.opacity(0.18), in: Circle())
-                                Text(contact.name).font(.rounded(14, .semibold)).foregroundStyle(.white).lineLimit(1)
+                                    .frame(width: 26, height: 26).background(Color.red.opacity(0.75), in: Circle())
+                                Text(contact.name).font(.rounded(14, .semibold)).foregroundStyle(ink).lineLimit(1)
                             }
                             .padding(.leading, 5).padding(.trailing, 12).padding(.vertical, 5)
-                            .background(.white.opacity(0.08), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.15), lineWidth: 1))
+                            .background(glass.opacity(0.07), in: Capsule())
+                            .overlay(Capsule().stroke(glass.opacity(0.14), lineWidth: 1))
                         }
                     }
                     .padding(.horizontal, 2)
@@ -306,13 +321,14 @@ struct SOSFlowView: View {
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .fixedSize(horizontal: people.count + safety.contacts.count <= 2, vertical: false)
             }
-            Text(alertLine).font(.rounded(12)).foregroundStyle(.white.opacity(0.55))
+            Text(footer).font(.rounded(12)).foregroundStyle(ink.opacity(0.55))
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1))
+        .background(onDark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(.ultraThinMaterial),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(glass.opacity(0.14), lineWidth: 1))
         .padding(.horizontal, 22)
     }
 
