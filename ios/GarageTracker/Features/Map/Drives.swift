@@ -48,7 +48,7 @@ struct DriveCard: View {
                             .overlay(Circle().stroke(.white, lineWidth: 2))
                     }
                 }
-                .mapStyle(.standard(pointsOfInterest: .including([.gasStation, .restaurant, .store, .school, .hospital])))
+                .mapStyle(.standard(pointsOfInterest: .including([.gasStation, .restaurant, .store, .school, .hospital]))).mapAppearance()
                 .frame(height: 148)
                 .allowsHitTesting(false)
                 .overlay(alignment: .bottomTrailing) {
@@ -183,7 +183,7 @@ struct DrivePlaybackView: View {
                 }
                 .annotationTitles(.hidden)
             }
-            .mapStyle(satellite ? .hybrid : .standard)
+            .mapStyle(satellite ? .hybrid : .standard).mapAppearance()
             .ignoresSafeArea()
             .onMapCameraChange(frequency: .onEnd) { _ in
                 if !playing { follow = false }

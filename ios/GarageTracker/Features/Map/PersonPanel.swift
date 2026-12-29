@@ -455,7 +455,7 @@ struct StopDetailSheet: View {
                     }
                 }
             }
-            .mapStyle((MapLook(rawValue: look) ?? .standard).style(details: businesses))
+            .mapStyle((MapLook(rawValue: look) ?? .standard).style(details: businesses)).mapAppearance()
             .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 10) {

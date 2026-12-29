@@ -840,7 +840,7 @@ struct InsightRouteMap: View {
                 Annotation("", coordinate: last, anchor: .bottom) { pin("B") }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll)).mapAppearance()
         .allowsHitTesting(false)
     }
 

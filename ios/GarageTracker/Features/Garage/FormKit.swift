@@ -79,7 +79,7 @@ struct PlaceMapStrip: View {
         Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 500, longitudinalMeters: 500)), interactionModes: []) {
             Marker(name.isEmpty ? "Here" : name, coordinate: coordinate)
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll)).mapAppearance()
         .frame(height: 96)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(alignment: .trailing) {

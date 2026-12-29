@@ -26,6 +26,45 @@ enum MapLook: String, CaseIterable, Identifiable {
     }
 }
 
+/// Light or dark map: following the phone, or always one.
+enum MapAppearance: String, CaseIterable, Identifiable {
+    case phone, light, dark
+    var id: String { rawValue }
+    static let key = "map.appearance"
+    var title: String {
+        switch self {
+        case .phone: return "Match Phone"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .phone: return "iphone"
+        case .light: return "sun.max"
+        case .dark: return "moon.fill"
+        }
+    }
+}
+
+/// Makes a map light or dark as picked in Map settings.
+struct MapAppearanceModifier: ViewModifier {
+    @AppStorage(MapAppearance.key) private var raw = MapAppearance.phone.rawValue
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        switch MapAppearance(rawValue: raw) ?? .phone {
+        case .phone: content
+        case .light: content.environment(\.colorScheme, .light)
+        case .dark: content.environment(\.colorScheme, .dark)
+        }
+    }
+}
+
+extension View {
+    func mapAppearance() -> some View { modifier(MapAppearanceModifier()) }
+}
+
 /// Which map look, and what's drawn on it.
 struct MapTypeSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +73,7 @@ struct MapTypeSheet: View {
     @AppStorage("map.showVehicles") private var showVehicles = true
     @AppStorage("map.showItems") private var showItems = true
     @AppStorage("map.businesses") private var businesses = false
+    @AppStorage(MapAppearance.key) private var appearance = MapAppearance.phone.rawValue
     let center: CLLocationCoordinate2D?
 
     var body: some View {
@@ -75,6 +115,28 @@ struct MapTypeSheet: View {
                             .accessibilityAddTraits(look == option.rawValue ? .isSelected : [])
                         }
                     }
+                    Text("APPEARANCE").font(.rounded(12, .bold)).foregroundStyle(.secondary).padding(.top, 8)
+                    HStack(spacing: 4) {
+                        ForEach(MapAppearance.allCases) { option in
+                            let on = appearance == option.rawValue
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.25)) { appearance = option.rawValue }
+                            } label: {
+                                Label(option.title, systemImage: option.symbol)
+                                    .font(.rounded(14, on ? .bold : .medium))
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                    .foregroundStyle(on ? Color.brand : .primary)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .background(on ? Color.card : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .shadow(color: .black.opacity(on ? 0.1 : 0), radius: 3, y: 1)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(4)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     Text("SHOW ON MAP").font(.rounded(12, .bold)).foregroundStyle(.secondary).padding(.top, 8)
                     VStack(spacing: 0) {
                         toggle("Places", "Saved places and their alert circles", "mappin", Color.brand, $showPlaces)
@@ -96,7 +158,7 @@ struct MapTypeSheet: View {
     private func preview(_ option: MapLook) -> some View {
         let spot = center ?? CLLocationCoordinate2D(latitude: 39.7684, longitude: -86.1581)
         return Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 1200, longitudinalMeters: 1200)), interactionModes: [])
-            .mapStyle(option.style(details: false))
+            .mapStyle(option.style(details: false)).mapAppearance()
             .allowsHitTesting(false)
     }
 

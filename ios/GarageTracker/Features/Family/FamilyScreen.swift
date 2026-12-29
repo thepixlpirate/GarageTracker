@@ -725,7 +725,7 @@ struct PlaceEditView: View {
                             .stroke(Color.brand, lineWidth: 2)
                     }
                 }
-                .mapStyle(satellite ? .hybrid : .standard)
+                .mapStyle(satellite ? .hybrid : .standard).mapAppearance()
                 .onMapCameraChange(frequency: .continuous) { context in
                     center = context.region.center
                 }

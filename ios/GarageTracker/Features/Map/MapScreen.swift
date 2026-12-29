@@ -380,7 +380,7 @@ struct MapScreen: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(currentLook.style(details: businesses))
+        .mapStyle(currentLook.style(details: businesses)).mapAppearance()
         .mapControls {
             MapCompass()
             MapScaleView()
