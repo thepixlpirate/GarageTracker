@@ -673,13 +673,13 @@ enum ChargeReceipt {
             }
             if found.kWh == nil {
                 // "52.341 KWH", "ENERGY 52.3 KWH", "KWH DELIVERED 52.3"
-                found.kWh = number(#"(\d+(?:\.\d+)?)\s*KWH(?!\s*/)"#, in: line)
+                found.kWh = number(#"(\d+(?:\.\d+)?)\s*KWH\b(?!\s*/)"#, in: line)
                     ?? (line.contains("KWH") || line.contains("ENERGY") ? number(#"(\d+\.\d+)"#, in: line + " " + next) : nil)
                 if let k = found.kWh, let p = found.perKWh, abs(k - p) < 0.001 { found.kWh = nil }
             }
-            if found.total == nil, line.range(of: #"(TOTAL|AMOUNT|CHARGED|PAID|SESSION COST)"#, options: .regularExpression) != nil,
+            if found.total == nil, line.range(of: #"\b(TOTAL|AMOUNT|CHARGED|PAID|SESSION COST)\b"#, options: .regularExpression) != nil,
                !line.contains("KWH") {
-                found.total = number(#"\$\s*(\d+\.\d{2})"#, in: line + " " + next) ?? number(#"(\d+\.\d{2})"#, in: line + " " + next)
+                found.total = number(#"\$\s*(\d+\.\d{2})\b"#, in: line + " " + next) ?? number(#"(\d+\.\d{2})\b"#, in: line + " " + next)
             }
         }
         let networks = ["TESLA": "Tesla Supercharger", "SUPERCHARGER": "Tesla Supercharger", "ELECTRIFY AMERICA": "Electrify America",
