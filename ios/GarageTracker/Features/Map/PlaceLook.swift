@@ -74,7 +74,7 @@ enum PlaceLook {
     }
     private static let threeDSets: [(title: String, slug: String, count: Int)] = [
         ("Homes", "home", 48), ("Work", "work", 25), ("School", "school", 12),
-        ("Places", "places", 27), ("Unusual", "fun", 29),
+        ("Places", "places", 27), ("Unusual", "fun", 29), ("Markers", "marker", 9),
     ]
     /// Pictures taken out (cut off badly).
     private static let removed: Set<String> = ["placeart-3d-home-09"]
