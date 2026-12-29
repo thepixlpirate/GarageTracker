@@ -107,7 +107,7 @@ struct CSVImportView: View {
 
     private var start: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: "tablecells.badge.ellipsis").font(.system(size: 40)).foregroundStyle(Color.brand)
+            Image(systemName: "tablecells.badge.ellipsis").font(.system(size: 40, design: .rounded)).foregroundStyle(Color.brand)
             Text("Bring in your history").font(.rounded(22, .bold))
             Text("Export a CSV file from your spreadsheet or another app, like Fuelly or Drivvo, then pick it here. You'll match the columns and see a preview before anything is added.")
                 .font(.rounded(14)).foregroundStyle(.secondary)
@@ -224,7 +224,7 @@ struct CSVImportView: View {
 
     private func result(_ text: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 46)).foregroundStyle(Color.brand)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 46, design: .rounded)).foregroundStyle(Color.brand)
             Text("Imported").font(.rounded(22, .bold))
             Text(text).font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }

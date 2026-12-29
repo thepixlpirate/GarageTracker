@@ -74,7 +74,7 @@ struct AddVehicleFlow: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .sheet(isPresented: $vinSheet) {
             VINLookupSheet { info, found in
                 vin = found

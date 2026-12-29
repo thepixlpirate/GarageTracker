@@ -10,7 +10,7 @@ extension Font {
     /// Display & Brightness > Text Size) so the app is easy to read for
     /// everyone. Capped so the biggest sizes don't break the layout.
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: TextScale.size(size), weight: weight)
+        .system(size: TextScale.size(size), weight: weight, design: .rounded)
     }
 
     /// Big bold screen titles ("Weekly driving report"), in Sentient Bold.

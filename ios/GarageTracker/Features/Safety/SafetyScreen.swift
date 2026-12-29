@@ -59,7 +59,7 @@ struct SafetySettingsView: View {
                         CardRow(symbol: "eye.fill", title: "See what your group would see", chevron: previewCountdown == nil) {
                             if let previewCountdown {
                                 Text(previewCountdown > 0 ? "\(previewCountdown)" : "")
-                                    .font(.system(size: 15, weight: .bold).monospacedDigit())
+                                    .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(Color.brandDeep)
                             }
                         }
@@ -275,7 +275,7 @@ private struct PreviewCountdown: View {
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: left)
                     if left > 0 {
-                        Text("\(left)").font(.system(size: 44, weight: .bold).monospacedDigit())
+                        Text("\(left)").font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
                             .contentTransition(.numericText(countsDown: true))
                     } else {
                         ProgressView().controlSize(.large)

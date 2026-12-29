@@ -76,7 +76,7 @@ struct CarDetailView: View {
         .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar {
             Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }
                 .accessibilityLabel("Edit vehicle")
@@ -763,7 +763,7 @@ struct OdometerUpdateView: View {
         }
         .padding(16)
         .background(Color.hubBackground)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
     }
 }
 

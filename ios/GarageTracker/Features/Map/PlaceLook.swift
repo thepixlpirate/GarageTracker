@@ -222,7 +222,7 @@ struct PlaceIconBadge: View {
 
     var body: some View {
         Image(systemName: option.symbol)
-            .font(.system(size: size * 0.46, weight: .bold))
+            .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(LinearGradient(colors: [option.color, option.color.opacity(0.7)], startPoint: .top, endPoint: .bottom), in: Circle())
@@ -316,7 +316,7 @@ struct PlaceLookPicker: View {
             }
         }
         .background(Color.hubBackground)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .onAppear {
             choice = PlaceLook.current(place, person: personId)
             photo = UIImage(contentsOfFile: PlaceLook.photoFile(place.id, person: PlaceLook.owner(place, person: personId) ?? personId).path)

@@ -648,7 +648,7 @@ struct NotificationsSettingsView: View {
         .background(Color.hubBackground)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .task { alerts = try? await app.alertSettings() }
     }
 
@@ -834,7 +834,7 @@ struct GroupManageView: View {
         }
         .background(Color.hubBackground)
         .navigationTitle("Group management")
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .task { members = (try? await app.members()) ?? [] }
         .onDisappear { save(name: name) }
         .sheet(isPresented: $inviting, onDismiss: { Task { await changed(); members = (try? await app.members()) ?? members } }) {

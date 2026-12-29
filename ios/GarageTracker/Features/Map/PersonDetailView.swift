@@ -61,7 +61,7 @@ struct PersonDetailView: View {
                 report = await app.drivingReport(userId: person.driver.userId)
             }
         }
-        .fontDesign(.default)
+        .fontDesign(.rounded)
     }
 
     private var header: some View {

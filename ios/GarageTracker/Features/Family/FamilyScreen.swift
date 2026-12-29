@@ -1048,7 +1048,7 @@ struct DaysPicker: View {
                     days = String(chars)
                 } label: {
                     Text(Weekdays.short[index])
-                        .font(.system(size: big ? 17 : 14, weight: .semibold))
+                        .font(.system(size: big ? 17 : 14, weight: .semibold, design: .rounded))
                         .frame(width: big ? nil : 32, height: big ? 42 : 32)
                         .frame(maxWidth: big ? .infinity : nil)
                         .background(on ? (big && index == today ? Color.brand : Color.navy) : Color.card,

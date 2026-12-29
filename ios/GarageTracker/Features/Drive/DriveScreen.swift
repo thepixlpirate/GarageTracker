@@ -515,7 +515,7 @@ struct TripDetailView: View {
                     Spacer(minLength: 2)
                     if let alert {
                         Image(systemName: alert == .red ? "exclamationmark.triangle.fill" : "circle.fill")
-                            .font(.system(size: alert == .red ? 12 : 8)).foregroundStyle(alert)
+                            .font(.system(size: alert == .red ? 12 : 8, design: .rounded)).foregroundStyle(alert)
                     } else {
                         Image(systemName: "checkmark.circle.fill").font(.rounded(13)).foregroundStyle(.green)
                     }

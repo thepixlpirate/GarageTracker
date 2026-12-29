@@ -31,6 +31,8 @@ struct GarageTrackerApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
+                // Apple's rounded font everywhere, for a soft, friendly feel.
+                .fontDesign(.rounded)
                 // Set on the whole window, so open sheets (like Settings) switch
                 // right away too, and "Match iPhone" really goes back to the phone's look.
                 .onChange(of: appearance, initial: true) { _, look in Self.applyLook(look) }
@@ -225,7 +227,7 @@ struct MainTabs: View {
                 .tabItem { Label { Text("Activity") } icon: { TabIcon(name: "tab-drive", symbol: "chart.bar.fill") } }
                 .tag(AppModel.Tab.drive)
         }
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .onChange(of: garageOn, initial: true) { _, on in
             if !on, app.selectedTab == .garage { app.selectedTab = .map }
         }

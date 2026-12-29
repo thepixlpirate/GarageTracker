@@ -29,7 +29,7 @@ extension View {
             .scrollContentBackground(.hidden)
             .background(Color.hubBackground)
             .listSectionSpacing(18)
-            .fontDesign(.default)
+            .fontDesign(.rounded)
             // Section titles bold and easy to see, on every settings page.
             .headerProminence(.increased)
             .tint(.brand)

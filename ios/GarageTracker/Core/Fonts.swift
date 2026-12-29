@@ -15,6 +15,7 @@ enum AppFonts {
     static func register() {
         guard !registered else { return }
         registered = true
+        roundUIKit()
         let urls = ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
             + ["otf", "ttf"].flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: "Fonts") ?? [] }
         for url in urls where url.lastPathComponent.lowercased().hasPrefix("sentient") {
@@ -39,6 +40,24 @@ enum AppFonts {
     }
 
     static var available: Bool { name(for: .regular) != nil }
+
+    /// Apple's rounded font at a size and weight, for UIKit pieces.
+    static func roundedUI(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        guard let rounded = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: rounded, size: size)
+    }
+
+    /// Navigation titles, buttons in the bars and segmented pickers, rounded too.
+    private static func roundUIKit() {
+        let bar = UINavigationBar.appearance()
+        bar.titleTextAttributes = [.font: roundedUI(17, .semibold)]
+        bar.largeTitleTextAttributes = [.font: roundedUI(34, .bold)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: roundedUI(17, .regular)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: roundedUI(13, .medium)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: roundedUI(13, .semibold)], for: .selected)
+        UITabBarItem.appearance().setTitleTextAttributes([.font: roundedUI(10, .medium)], for: .normal)
+    }
 }
 
 extension Font {
@@ -46,6 +65,6 @@ extension Font {
     /// Titles and big numbers. Now San Francisco (bold) to match the app's look;
     /// the name stays so every title changes in one place.
     static func sentient(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
-        .system(size: TextScale.size(size), weight: weight == .regular ? .semibold : .bold)
+        .system(size: TextScale.size(size), weight: weight == .regular ? .semibold : .bold, design: .rounded)
     }
 }

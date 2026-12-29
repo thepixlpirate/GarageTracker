@@ -75,7 +75,7 @@ struct CostReportView: View {
         .background(Color.hubBackground)
         .navigationTitle("Cost Analysis")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar {
             if let csv {
                 ShareLink(item: csv) { Image(systemName: "square.and.arrow.up") }
@@ -498,7 +498,7 @@ struct SpendListView: View {
         .background(Color.hubBackground)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
     }
 
     private func row(_ spend: Spend) -> some View {

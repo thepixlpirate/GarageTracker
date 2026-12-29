@@ -37,7 +37,7 @@ struct ShopsView: View {
         .background(Color.hubBackground)
         .navigationTitle("Shops & contacts")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .sheet(item: $editing) { ShopEditView(shop: $0) }
         .sheet(isPresented: $adding) { ShopEditView(shop: nil) }
     }
@@ -392,7 +392,7 @@ struct RemindersHubView: View {
         .background(Color.hubBackground)
         .navigationTitle("Reminders")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar {
             Button { adding = shown.first } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Add a reminder")

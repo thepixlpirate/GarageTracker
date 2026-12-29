@@ -175,7 +175,7 @@ struct ElectricLogSection: View {
                             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                         PointMark(x: .value("Date", p.date), y: .value(Volt.unit, Volt.value(p.kmPerKWh) * grow))
                             .symbol {
-                                Image(systemName: "bolt.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Volt.cyan)
+                                Image(systemName: "bolt.fill").font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(Volt.cyan)
                             }
                     }
                 }
@@ -922,7 +922,7 @@ struct ChargeDetailView: View {
                             + Text(" \(Volt.unit)").font(.rounded(14)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "bolt.fill").font(.system(size: 26, weight: .bold))
+                        Image(systemName: "bolt.fill").font(.system(size: 26, weight: .bold, design: .rounded))
                             .foregroundStyle(Volt.gradient).shadow(color: Volt.cyan.opacity(0.7), radius: 6)
                     }
                     .card()
@@ -952,7 +952,7 @@ struct ChargeDetailView: View {
         )
         .navigationTitle("Charge")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car = entry.car { ChargeEditView(car: car, entry: entry) }
@@ -977,7 +977,7 @@ struct ChargeDetailView: View {
                 }
                 Spacer()
                 Image(systemName: Volt.symbol(for: entry.chargeSpot))
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(Volt.navy)
                     .frame(width: 46, height: 46)
                     .background(Volt.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

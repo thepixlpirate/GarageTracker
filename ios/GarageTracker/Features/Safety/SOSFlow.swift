@@ -63,7 +63,7 @@ struct SOSFlowView: View {
         }
         .background((stage == .counting ? Color.black : Color.hubBackground).ignoresSafeArea())
         .preferredColorScheme(stage == .counting ? .dark : nil)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .interactiveDismissDisabled(stage == .counting)
         .sheet(isPresented: $showInfo) { SOSIntroView() }
         .onDisappear { SOSFlashlight.shared.stop() }

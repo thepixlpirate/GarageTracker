@@ -11,6 +11,7 @@ struct GarageTrackerWatchApp: App {
         WindowGroup {
             WatchRoot()
                 .environment(family)
+                .fontDesign(.rounded)
                 .tint(Color.gtBlue)
         }
     }
@@ -64,7 +65,7 @@ struct WatchJoinView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     Image(systemName: "person.3.fill")
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.gtBlue)
                         .frame(width: 56, height: 56)
                         .background(Color.gtBlue.opacity(0.18), in: Circle())

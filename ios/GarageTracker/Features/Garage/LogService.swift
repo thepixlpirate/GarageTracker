@@ -77,7 +77,7 @@ struct ServiceEditView: View {
             .saveBar(entry == nil ? "Save Service" : "Save Changes", enabled: canSave, action: save)
             .navigationTitle(entry == nil ? "Log a service" : "Edit service")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.default)
+            .fontDesign(.rounded)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!canSave) }
@@ -628,7 +628,7 @@ struct ServiceDetailView: View {
         )
         .navigationTitle(entry.kind)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car { ServiceEditView(car: car, entry: entry) }
@@ -855,7 +855,7 @@ struct ServiceTimelineView: View {
         .background(Color.hubBackground)
         .navigationTitle("Service History")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }

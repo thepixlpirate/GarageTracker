@@ -107,7 +107,7 @@ struct SOSIncomingView: View {
         }
         .ignoresSafeArea(edges: .top)
         .background(Color.hubBackground)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .interactiveDismissDisabled()
         .task {
             if preview {

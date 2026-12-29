@@ -81,7 +81,7 @@ private struct Ring: View {
             Circle().trim(from: 0, to: max(0.03, due.life ?? 0))
                 .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Image(systemName: due.symbol).font(.system(size: size * 0.34, weight: .semibold)).foregroundStyle(color)
+            Image(systemName: due.symbol).font(.system(size: size * 0.34, weight: .semibold, design: .rounded)).foregroundStyle(color)
         }
         .frame(width: size, height: size)
     }
@@ -365,6 +365,7 @@ struct PersonWidgetView: View {
             }
         }
         .widgetURL(person.map { WidgetLink.person($0.id) } ?? WidgetLink.map)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 
@@ -464,6 +465,7 @@ struct NextServiceView: View {
             }
         }
         .widgetURL(car.map { WidgetLink.car($0.id) } ?? WidgetLink.garage)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
@@ -498,13 +500,13 @@ struct QuickAddView: View {
             if family == .accessoryCircular {
                 ZStack {
                     AccessoryWidgetBackground()
-                    Image(systemName: action.symbol).font(.system(size: 22, weight: .semibold))
+                    Image(systemName: action.symbol).font(.system(size: 22, weight: .semibold, design: .rounded))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     ZStack {
                         Circle().fill(action.color.gradient).frame(width: 52, height: 52)
-                        Image(systemName: action.symbol).font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: action.symbol).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     }
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
@@ -517,6 +519,7 @@ struct QuickAddView: View {
             }
         }
         .widgetURL(link)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
@@ -592,6 +595,7 @@ struct FamilyView: View {
             Spacer(minLength: 0)
         }
         .widgetURL(WidgetLink.map)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
@@ -628,13 +632,13 @@ struct FuelWidgetView: View {
             if family == .accessoryCircular {
                 ZStack {
                     AccessoryWidgetBackground()
-                    Image(systemName: "fuelpump.fill").font(.system(size: 24, weight: .semibold))
+                    Image(systemName: "fuelpump.fill").font(.system(size: 24, weight: .semibold, design: .rounded))
                 }
             } else {
                 VStack(spacing: 8) {
                     Spacer(minLength: 0)
                     Image(systemName: "fuelpump.fill")
-                        .font(.system(size: 54, weight: .semibold))
+                        .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
                     Text(car?.title ?? "Pick a vehicle")
@@ -648,6 +652,7 @@ struct FuelWidgetView: View {
             }
         }
         .widgetURL(WidgetLink.fuel(car: car?.id ?? entry.intent?.car?.id, scan: true))
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) {
             LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 0.97), Color(red: 0.12, green: 0.31, blue: 0.70)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -662,6 +667,7 @@ struct DriveLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DriveActivityAttributes.self) { context in
             DriveActivityContent(context: context)
+                .fontDesign(.rounded)
                 .activityBackgroundTint(Color(red: 0.11, green: 0.17, blue: 0.27).opacity(0.92))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "garagetracker://person/\(context.attributes.userId)"))
@@ -766,7 +772,7 @@ struct DriveLockScreenView: View {
                 Text("\(context.attributes.firstName) is driving").font(rounded(16, .bold))
                 Text(context.state.whereText).font(rounded(13)).opacity(0.8).lineLimit(1)
                 HStack(spacing: 6) {
-                    Image(systemName: "clock").font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "clock").font(.system(size: 11, weight: .semibold, design: .rounded))
                     Text(timerInterval: context.state.startedAt...Date.distantFuture, countsDown: false)
                         .monospacedDigit()
                     if let battery = context.state.batteryPct {
@@ -810,7 +816,7 @@ struct FamilyGlanceView: View {
         let others = entry.snapshot.people.filter { !$0.isMe }
         VStack(alignment: .leading, spacing: 7) {
             if others.isEmpty {
-                Image(systemName: "person.2.fill").font(.system(size: 22)).foregroundStyle(brand)
+                Image(systemName: "person.2.fill").font(.system(size: 22, design: .rounded)).foregroundStyle(brand)
                 Text("Your group shows here").font(rounded(13, .semibold))
             }
             ForEach(others.prefix(3)) { person in
@@ -831,6 +837,7 @@ struct FamilyGlanceView: View {
             Spacer(minLength: 0)
         }
         .widgetURL(WidgetLink.map)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
@@ -870,13 +877,14 @@ struct UpNextView: View {
                     .font(rounded(12, .semibold)).foregroundStyle(due.status == "overdue" ? .red : .secondary).lineLimit(2)
                 Text(car.title).font(rounded(11)).foregroundStyle(.secondary).lineLimit(1)
             } else {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(brand)
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 26, design: .rounded)).foregroundStyle(brand)
                 Spacer(minLength: 0)
                 Text("All caught up").font(rounded(15, .bold))
                 Text("Nothing due on your vehicles").font(rounded(12)).foregroundStyle(.secondary)
             }
         }
         .widgetURL(pick.map { WidgetLink.car($0.0.id) } ?? WidgetLink.garage)
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 }
@@ -914,7 +922,7 @@ struct ParkedWidgetView: View {
             default:
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "parkingsign.circle.fill")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                     Spacer(minLength: 0)
                     Text(spot?.carTitle ?? "Parked").font(rounded(13, .bold)).foregroundStyle(.white.opacity(0.85))
@@ -928,6 +936,7 @@ struct ParkedWidgetView: View {
             }
         }
         .widgetURL(spot.map { URL(string: "garagetracker://car/\($0.carId)") } ?? URL(string: "garagetracker://garage"))
+        .fontDesign(.rounded)
         .containerBackground(for: .widget) {
             LinearGradient(colors: [Color(red: 0.30, green: 0.52, blue: 0.90), Color(red: 0.11, green: 0.17, blue: 0.27)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)

@@ -236,7 +236,7 @@ struct DrivePlaybackView: View {
             .padding(.horizontal, 13)
             .padding(.top, 4)
         }
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .onAppear {
             camera = .rect(Self.wideFit(drive.coordinates))
             if let startAt {

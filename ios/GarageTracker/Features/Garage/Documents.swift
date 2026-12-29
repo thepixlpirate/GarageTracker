@@ -519,7 +519,7 @@ struct DocumentDetailView: View {
         .background(Color.hubBackground)
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car = document.car { DocumentEditView(car: car, document: document, kind: document.kind) }

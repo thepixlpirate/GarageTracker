@@ -580,7 +580,7 @@ struct PersonDrivingView: View {
             .padding(.top, 8)
         }
         .sheet(isPresented: $pickingWeek) { weekSheet }
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .task {
             for n in 0..<4 {
                 if let person = await app.familyWeek(weeksAgo: n)?.people.first(where: { $0.userId == driver.userId }) {

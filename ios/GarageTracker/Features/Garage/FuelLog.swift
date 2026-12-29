@@ -126,7 +126,7 @@ struct FuelLogView: View {
         .background(Color.hubBackground)
         .navigationTitle(hasGas ? "Fuel Log" : "Charging Log")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar {
             Menu {
                 if let car = shown.first(where: \.burnsFuel) {
@@ -924,7 +924,7 @@ struct FuelDetailView: View {
         )
         .navigationTitle("Fuel")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
+        .fontDesign(.rounded)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car = entry.car { FuelEditView(car: car, entry: entry) }
