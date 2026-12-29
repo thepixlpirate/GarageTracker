@@ -17,7 +17,7 @@ struct CarDetailView: View {
     @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
     enum Sheet: Identifiable {
-        case edit, service, fuel, reminder, odometer, export
+        case edit, service, fuel, charge, reminder, odometer, export
         case document(String)
         case editReminder(ReminderItem)
         case log(String)
@@ -27,6 +27,7 @@ struct CarDetailView: View {
             case .edit: return "edit"
             case .service: return "service"
             case .fuel: return "fuel"
+            case .charge: return "charge"
             case .reminder: return "reminder"
             case .odometer: return "odometer"
             case .export: return "export"
@@ -80,6 +81,7 @@ struct CarDetailView: View {
             case .edit: CarEditView(car: car)
             case .service: LogServiceSheet(car: car)
             case .fuel: FuelEditView(car: car, entry: nil)
+            case .charge: ChargeEditView(car: car, entry: nil)
             case .reminder: ReminderEditView(car: car, item: nil)
             case .odometer: OdometerUpdateView(car: car).presentationDetents([.medium])
             case .export: ExportSheet(car: car)
@@ -273,7 +275,43 @@ struct CarDetailView: View {
         return Units.displayDistance(km: (car.odometerKm - first.1) / months)
     }
 
+    @ViewBuilder
     private var economyCard: some View {
+        if car.drive == .electric { electricCard } else { gasEconomyCard }
+    }
+
+    /// For electric vehicles: mi/kWh in the electric look.
+    private var electricCard: some View {
+        NavigationLink { FuelLogView(carID: car.id) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Efficiency").font(.rounded(11, .semibold)).foregroundStyle(.white.opacity(0.7))
+                    Spacer()
+                    Image(systemName: "bolt.fill").foregroundStyle(Volt.gradient).shadow(color: Volt.cyan, radius: 5)
+                }
+                if let avg = car.averageKmPerKWh {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(Units.number(Volt.value(avg), digits: 1)).font(.rounded(24, .bold))
+                            .foregroundStyle(Volt.gradient).shadow(color: Volt.cyan.opacity(0.6), radius: 6)
+                        Text(Volt.unit).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.7))
+                    }
+                    if let last = car.efficiencyPoints.last {
+                        Text("Last \(Units.number(Volt.value(last.kmPerKWh), digits: 1))").font(.rounded(10, .bold)).foregroundStyle(Volt.cyan)
+                    }
+                } else {
+                    Text("-").font(.rounded(20, .bold)).foregroundStyle(.white)
+                    Text("After 2 charges with mileage").font(.rounded(10)).foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Volt.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Volt.gradient.opacity(0.5), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var gasEconomyCard: some View {
         let points = car.economyPoints
         let unit = Units.miles ? "MPG" : "L/100"
         func value(_ l: Double) -> Double { Units.gallons ? 235.214583 / l : Units.miles ? 282.480936 / l : l }
@@ -372,8 +410,8 @@ struct CarDetailView: View {
                     .background(Color(hex: 0x3A4658), in: Capsule())
             }
             .buttonStyle(.plain)
-            Button { sheet = .fuel } label: {
-                Label("Add fill-up", systemImage: "fuelpump.fill")
+            Button { sheet = car.drive == .electric ? .charge : .fuel } label: {
+                Label(car.drive == .electric ? "Add charge" : "Add fill-up", systemImage: car.drive == .electric ? "bolt.fill" : "fuelpump.fill")
                     .font(.rounded(14, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color.brand, in: Capsule())
@@ -536,7 +574,8 @@ struct CarDetailView: View {
             }
             .buttonStyle(.plain)
             VStack(spacing: 0) {
-                linkRow("fuelpump.fill", "Fuel Log", "\(car.sortedFuelings.count) fill-ups") { FuelLogView(carID: car.id) }
+                linkRow(car.drive == .electric ? "bolt.fill" : "fuelpump.fill", car.drive == .electric ? "Charging Log" : "Fuel Log",
+                        car.drive == .electric ? "\(car.sortedCharges.count) charges" : "\(car.fillUps.count) fill-ups") { FuelLogView(carID: car.id) }
                 Divider().padding(.leading, 52)
                 linkRow("chart.bar.fill", "Cost analysis", "\(moneyShort(spent)) this year") { CostReportView(carID: car.id) }
                 Divider().padding(.leading, 52)

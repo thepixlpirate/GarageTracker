@@ -45,6 +45,18 @@ struct CarEditView: View {
     @State private var airFilter = ""
     @State private var cabinFilter = ""
     @State private var fuelType = ""
+    @State private var powertrain = ""
+    @State private var batteryKWh = ""
+    @State private var bought = false
+    @State private var purchaseDate = Date()
+    @State private var purchasePrice = ""
+    @State private var purchaseOdometer = ""
+    @State private var purchasedFrom = ""
+    @State private var sold = false
+    @State private var soldDate = Date()
+    @State private var soldPrice = ""
+    @State private var soldOdometer = ""
+    @State private var soldTo = ""
     @State private var vehicleType = "Car"
     @State private var odometer = ""
     @State private var oilInterval = ""
@@ -128,6 +140,65 @@ struct CarEditView: View {
                             if let message {
                                 Text(message).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
                             }
+                        }
+                    }
+
+                    group {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("What powers it").font(.rounded(17, .semibold))
+                            Text("Electric and plug-in vehicles log charging, with efficiency in \(Volt.unit).").font(.rounded(13)).foregroundStyle(.secondary)
+                        }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(Powertrain.allCases) { kind in
+                                let on = currentDrive == kind
+                                Button { powertrain = kind.rawValue } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: kind.symbol)
+                                            .foregroundStyle(on ? AnyShapeStyle(kind == .electric || kind == .plugin ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.white)) : AnyShapeStyle(Color.brand))
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(kind.title).font(.rounded(14, .bold))
+                                            Text(kind.detail).font(.rounded(10)).opacity(0.75).lineLimit(2)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .foregroundStyle(on ? .white : .primary)
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                                    .background {
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .fill(on ? (kind == .electric || kind == .plugin ? AnyShapeStyle(Volt.card) : AnyShapeStyle(Color.brandDeep)) : AnyShapeStyle(Color.primary.opacity(0.06)))
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        if currentDrive == .electric || currentDrive == .plugin {
+                            field("Battery size (usable)", prompt: "Like 75", text: $batteryKWh, keyboard: .decimalPad, symbol: "bolt.batteryblock.fill")
+                        }
+                    }
+
+                    group {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Buying and selling").font(.rounded(17, .semibold))
+                            Text("Shows the true cost of owning it on the resale report.").font(.rounded(13)).foregroundStyle(.secondary)
+                        }
+                        Toggle("I know when I bought it", isOn: $bought.animation()).font(.rounded(15))
+                        if bought {
+                            DatePicker("Bought on", selection: $purchaseDate, in: ...Date(), displayedComponents: .date).font(.rounded(15))
+                            HStack(spacing: 8) {
+                                field("Price paid", prompt: "Like 32,500", text: $purchasePrice, keyboard: .decimalPad, symbol: "dollarsign")
+                                field("Mileage then", prompt: Units.distanceUnit, text: $purchaseOdometer, keyboard: .numberPad)
+                            }
+                            field("Bought from", prompt: "Like a dealer or a person", text: $purchasedFrom)
+                        }
+                        Toggle("I've sold it", isOn: $sold.animation()).font(.rounded(15))
+                        if sold {
+                            DatePicker("Sold on", selection: $soldDate, in: ...Date(), displayedComponents: .date).font(.rounded(15))
+                            HStack(spacing: 8) {
+                                field("Sold for", prompt: "Like 21,000", text: $soldPrice, keyboard: .decimalPad, symbol: "dollarsign")
+                                field("Mileage then", prompt: Units.distanceUnit, text: $soldOdometer, keyboard: .numberPad)
+                            }
+                            field("Sold to", prompt: "Optional", text: $soldTo)
                         }
                     }
 
@@ -361,6 +432,12 @@ struct CarEditView: View {
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
+    /// The powertrain picked, or what the VIN lookup suggests.
+    private var currentDrive: Powertrain {
+        if let picked = Powertrain(rawValue: powertrain) { return picked }
+        return Powertrain.guess(fuelType: fuelType)
+    }
+
     private func load() {
         let miles = Units.displayDistance(km: car?.oilIntervalKm ?? 8046.72)
         oilInterval = numberText(miles.rounded())
@@ -383,6 +460,18 @@ struct CarEditView: View {
         airFilter = car.airFilter
         cabinFilter = car.cabinFilter
         fuelType = car.fuelType
+        powertrain = car.powertrain
+        batteryKWh = numberText(car.batteryKWh, digits: 1)
+        bought = car.purchaseDate != nil
+        purchaseDate = car.purchaseDate ?? Date()
+        purchasePrice = numberText(car.purchasePrice, digits: 0)
+        purchaseOdometer = numberText(car.purchaseOdometerKm.map { Units.displayDistance(km: $0) })
+        purchasedFrom = car.purchasedFrom
+        sold = car.soldDate != nil
+        soldDate = car.soldDate ?? Date()
+        soldPrice = numberText(car.soldPrice, digits: 0)
+        soldOdometer = numberText(car.soldOdometerKm.map { Units.displayDistance(km: $0) })
+        soldTo = car.soldTo
         vehicleType = car.vehicleType
         odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
         photo = car.photo
@@ -432,6 +521,16 @@ struct CarEditView: View {
         target.airFilter = clean(airFilter).uppercased()
         target.cabinFilter = clean(cabinFilter).uppercased()
         target.fuelType = fuelType
+        target.powertrain = powertrain
+        target.batteryKWh = parseNumber(batteryKWh)
+        target.purchaseDate = bought ? purchaseDate : nil
+        target.purchasePrice = bought ? parseNumber(purchasePrice) : nil
+        target.purchaseOdometerKm = bought ? parseNumber(purchaseOdometer).map(Units.km(fromDisplay:)) : nil
+        target.purchasedFrom = bought ? clean(purchasedFrom) : ""
+        target.soldDate = sold ? soldDate : nil
+        target.soldPrice = sold ? parseNumber(soldPrice) : nil
+        target.soldOdometerKm = sold ? parseNumber(soldOdometer).map(Units.km(fromDisplay:)) : nil
+        target.soldTo = sold ? clean(soldTo) : ""
         target.vehicleType = vehicleType
         if let miles = parseNumber(odometer) {
             target.odometerKm = Units.km(fromDisplay: miles)

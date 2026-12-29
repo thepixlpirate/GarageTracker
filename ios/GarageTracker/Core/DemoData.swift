@@ -137,7 +137,39 @@ extension DemoData {
         let corolla = Car(name: "Jordan's car", year: 2016, make: "Toyota", model: "Corolla", vin: vehicles[2].vin, vehicleType: "Car")
         corolla.odometerKm = 151_030
 
-        for car in [truck, crv, corolla] { context.insert(car) }
+        truck.purchaseDate = Calendar.current.date(byAdding: .month, value: -45, to: now)
+        truck.purchasePrice = 38_900
+        truck.purchaseOdometerKm = 19_300
+        truck.purchasedFrom = "Dealer"
+
+        let ev = Car(name: "", year: 2023, make: "Tesla", model: "Model Y", vin: "DEMO7SAYGDEE1PF000004", vehicleType: "SUV")
+        ev.trim = "Long Range"
+        ev.powertrain = Powertrain.electric.rawValue
+        ev.batteryKWh = 75
+        ev.odometerKm = 28_640
+        ev.plate = "EV 2023"
+
+        for car in [truck, crv, corolla, ev] { context.insert(car) }
+
+        // Charging: mostly at home overnight, a fast charge on a road trip.
+        let charges: [(Double, Double, Double, String, Int, Int, Double)] = [
+            (40, 41.0, 6.15, "Home", 22, 80, 26_660), (33, 44.5, 6.70, "Home", 20, 82, 26_960),
+            (26, 52.0, 23.40, "Fast", 12, 81, 27_330), (24, 39.0, 5.85, "Home", 28, 80, 27_600),
+            (17, 47.5, 7.10, "Home", 17, 80, 27_930), (11, 30.0, 10.20, "Public", 40, 80, 28_140),
+            (6, 43.0, 6.45, "Home", 23, 80, 28_440), (1, 31.5, 4.75, "Home", 38, 80, 28_640),
+        ]
+        for (daysAgo, kWh, cost, spot, from, to, km) in charges {
+            let entry = FuelEntry(date: now.addingTimeInterval(-daysAgo * day + 79_200 - day), liters: 0, totalCost: cost, odometerKm: km)
+            entry.kind = "charge"
+            entry.kWh = kWh
+            entry.chargeSpot = spot
+            entry.batteryFrom = from
+            entry.batteryTo = to
+            entry.station = spot == "Fast" ? "Supercharger" : spot == "Public" ? "ChargePoint" : ""
+            entry.needsSync = false
+            context.insert(entry)
+            entry.car = ev
+        }
 
         func service(_ car: Car, _ kind: String, daysAgo: Double, km: Double, cost: Double, shop: String) {
             let entry = ServiceEntry(date: now.addingTimeInterval(-daysAgo * day), kind: kind, odometerKm: km, cost: cost, shop: shop)

@@ -38,6 +38,21 @@ final class Car {
     var odometerKm: Double = 0
     var odometerUpdated: Date?
     var tankLiters: Double?
+    /// "gas", "hybrid", "plugin" or "electric". Empty means worked out from
+    /// the fuel type the VIN lookup gave (see `drive`).
+    var powertrain: String = ""
+    /// Usable battery size, for electric and plug-in vehicles.
+    var batteryKWh: Double?
+
+    // Buying and selling it (for the true cost of owning, in the resale report).
+    var purchaseDate: Date?
+    var purchasePrice: Double?
+    var purchaseOdometerKm: Double?
+    var purchasedFrom: String = ""
+    var soldDate: Date?
+    var soldPrice: Double?
+    var soldOdometerKm: Double?
+    var soldTo: String = ""
     /// Change the oil every this many km (default 5,000 miles).
     var oilIntervalKm: Double = 8046.72
 
@@ -92,6 +107,11 @@ final class Car {
 
     var sortedServices: [ServiceEntry] { (services ?? []).sorted { $0.date > $1.date } }
     var sortedFuelings: [FuelEntry] { (fuelings ?? []).sorted { $0.date > $1.date } }
+    /// Just the gas or diesel fill-ups (not charges or mileage-only entries).
+    var fillUps: [FuelEntry] { (fuelings ?? []).filter(\.isFuel) }
+    var sortedFillUps: [FuelEntry] { fillUps.sorted { $0.date > $1.date } }
+    /// Charging sessions, newest first.
+    var sortedCharges: [FuelEntry] { (fuelings ?? []).filter(\.isCharge).sorted { $0.date > $1.date } }
     var sortedTrips: [Trip] { (trips ?? []).sorted { $0.start > $1.start } }
     var sortedDocuments: [CarDocument] { (documents ?? []).sorted { ($0.endDate ?? .distantFuture) > ($1.endDate ?? .distantFuture) } }
 
@@ -123,7 +143,7 @@ final class Car {
 
     /// Average economy (L/100 km) over full-tank fill-ups.
     var averageLPer100km: Double? {
-        let full = (fuelings ?? []).filter { $0.fullTank && $0.odometerKm != nil }.sorted { $0.date < $1.date }
+        let full = fillUps.filter { $0.fullTank && $0.odometerKm != nil }.sorted { $0.date < $1.date }
         guard full.count >= 2, let first = full.first?.odometerKm, let last = full.last?.odometerKm, last > first else { return nil }
         let liters = full.dropFirst().reduce(0) { $0 + $1.liters }
         return liters > 0 ? liters / (last - first) * 100 : nil
@@ -227,6 +247,26 @@ final class FuelEntry {
     var serverID: Int?
     var needsSync: Bool = true
     var car: Car?
+    /// "fuel" (a fill-up), "charge" (charging an electric or plug-in) or
+    /// "odometer" (just the mileage, no cost).
+    var kind: String = "fuel"
+    /// Energy added, for a charge.
+    var kWh: Double = 0
+    /// "Home", "Public" or "Fast", for a charge.
+    var chargeSpot: String = ""
+    /// Battery before and after, in percent, for a charge.
+    var batteryFrom: Int?
+    var batteryTo: Int?
+
+    var isFuel: Bool { kind == "fuel" || kind.isEmpty }
+    var isCharge: Bool { kind == "charge" }
+    var isOdometerOnly: Bool { kind == "odometer" }
+
+    /// Price per kWh, for a charge.
+    var pricePerKWh: Double? {
+        guard isCharge, let totalCost, kWh > 0 else { return nil }
+        return totalCost / kWh
+    }
 
     init(date: Date = Date(), liters: Double, totalCost: Double? = nil, odometerKm: Double? = nil, fullTank: Bool = true, station: String = "") {
         self.date = date
@@ -238,7 +278,7 @@ final class FuelEntry {
     }
 
     var pricePerLiter: Double? {
-        guard let totalCost, liters > 0 else { return nil }
+        guard isFuel, let totalCost, liters > 0 else { return nil }
         return totalCost / liters
     }
 }
@@ -327,7 +367,7 @@ final class Trip {
     /// What the fuel for this drive cost, roughly: fuel used (from the dongle)
     /// or the distance at the car's average economy, at its last fill-up price.
     var fuelCost: Double? {
-        guard let car, let price = car.sortedFuelings.lazy.compactMap(\.pricePerLiter).first else { return nil }
+        guard let car, let price = car.sortedFillUps.lazy.compactMap(\.pricePerLiter).first else { return nil }
         if let used = fuelUsedLiters, used > 0 { return used * price }
         guard let economy = car.averageLPer100km, distanceKm > 0 else { return nil }
         return distanceKm * economy / 100 * price

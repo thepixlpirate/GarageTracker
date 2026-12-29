@@ -88,7 +88,8 @@ enum GarageSync {
             for entry in car.services ?? [] where entry.needsSync {
                 await send(entry, vin: vin, client: client)
             }
-            for entry in car.fuelings ?? [] where entry.needsSync {
+            // The server only knows fill-ups; charges and mileage-only entries stay here.
+            for entry in car.fuelings ?? [] where entry.needsSync && entry.isFuel {
                 await send(entry, vin: vin, client: client)
             }
         }

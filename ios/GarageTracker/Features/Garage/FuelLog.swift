@@ -25,41 +25,69 @@ struct FuelLogView: View {
     @State private var filter = "all"
     @State private var search = ""
     @State private var adding: Car?
+    @State private var addingCharge: Car?
+    @State private var addingMileage: Car?
+    @State private var importing = false
     @State private var editing: FuelEntry?
+    /// "gas" or "electric": which side of the log, for plug-ins and mixed garages.
+    @State private var energy = ""
 
     private var shown: [Car] { carID.flatMap { id in cars.filter { $0.id == id } } ?? cars }
+    private var hasGas: Bool { shown.contains(where: \.burnsFuel) }
+    private var hasElectric: Bool { shown.contains(where: \.canCharge) }
+    private var side: String { energy.isEmpty ? (hasGas ? "gas" : "electric") : energy }
+    private var electric: Bool { side == "electric" && hasElectric }
+
+    /// Fill-ups and charges from the last couple of months with no mileage yet.
+    private var missingMileage: [FuelEntry] {
+        let cutoff = Date().addingTimeInterval(-60 * 86_400)
+        return shown.flatMap { $0.fuelings ?? [] }
+            .filter { !$0.isOdometerOnly && $0.odometerKm == nil && $0.date >= cutoff }
+            .sorted { $0.date > $1.date }
+    }
     private var since: Date { Calendar.current.date(byAdding: .month, value: -range, to: Date()) ?? .distantPast }
 
     private var entries: [FuelEntry] {
         shown.flatMap { $0.fuelings ?? [] }
-            .filter { filter == "all" || (filter == "full") == $0.fullTank }
+            .filter { $0.isOdometerOnly || (electric ? $0.isCharge : $0.isFuel) }
+            .filter { electric || $0.isOdometerOnly || filter == "all" || (filter == "full") == $0.fullTank }
             .filter { search.isEmpty || [$0.station, $0.notes, $0.grade, $0.car?.title ?? ""].joined(separator: " ").localizedCaseInsensitiveContains(search) }
             .sorted { $0.date > $1.date }
     }
 
-    private var inRange: [FuelEntry] { shown.flatMap { $0.fuelings ?? [] }.filter { $0.date >= since } }
+    private var inRange: [FuelEntry] { shown.flatMap(\.fillUps).filter { $0.date >= since } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if cars.count > 1 { carPicker }
-                chartCard
-                statsRow
+                MissingMileageBanner(entries: missingMileage) { editing = $0 }
+                if hasGas && hasElectric { sidePicker }
+                if electric {
+                    rangeMenu.frame(maxWidth: .infinity, alignment: .trailing)
+                    ElectricLogSection(cars: shown.filter(\.canCharge), since: since)
+                } else {
+                    chartCard
+                    statsRow
+                }
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search stations or notes", text: $search)
+                    TextField(electric ? "Search chargers or notes" : "Search stations or notes", text: $search)
                 }
                 .padding(10)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Picker("Show", selection: $filter) {
-                    Text("All fill-ups").tag("all")
-                    Text("Full tank").tag("full")
-                    Text("Partial").tag("partial")
+                if !electric {
+                    Picker("Show", selection: $filter) {
+                        Text("All fill-ups").tag("all")
+                        Text("Full tank").tag("full")
+                        Text("Partial").tag("partial")
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
 
                 if entries.isEmpty {
-                    Text("No fill-ups yet. Tap + after you get gas.").font(.rounded(12)).foregroundStyle(.secondary)
+                    Text(electric ? "No charges yet. Tap + after you charge." : "No fill-ups yet. Tap + after you get gas.")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 ForEach(months, id: \.self) { month in
@@ -71,27 +99,51 @@ struct FuelLogView: View {
                     }
                     .padding(.top, 6)
                     ForEach(list) { entry in
-                        NavigationLink { FuelDetailView(entry: entry) } label: { FuelCard(entry: entry, showCar: carID == nil && cars.count > 1) }
-                            .buttonStyle(.plain)
+                        let showCar = carID == nil && cars.count > 1
+                        if entry.isCharge {
+                            Button { editing = entry } label: { ChargeCard(entry: entry, showCar: showCar) }.buttonStyle(.plain)
+                        } else if entry.isOdometerOnly {
+                            Button { editing = entry } label: { OdometerCard(entry: entry, showCar: showCar) }.buttonStyle(.plain)
+                        } else {
+                            NavigationLink { FuelDetailView(entry: entry) } label: { FuelCard(entry: entry, showCar: showCar) }
+                                .buttonStyle(.plain)
+                        }
                     }
                 }
             }
             .padding(16)
         }
         .background(Color.hubBackground)
-        .navigationTitle("Fuel Log")
+        .navigationTitle(hasGas ? "Fuel Log" : "Charging Log")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.default)
         .toolbar {
-            Button {
-                adding = shown.first
+            Menu {
+                if let car = shown.first(where: \.burnsFuel) {
+                    Button { adding = car } label: { Label("Fill-up", systemImage: "fuelpump.fill") }
+                }
+                if let car = shown.first(where: \.canCharge) {
+                    Button { addingCharge = car } label: { Label("Charge", systemImage: "bolt.fill") }
+                }
+                if let car = shown.first {
+                    Button { addingMileage = car } label: { Label("Mileage only", systemImage: "gauge.with.dots.needle.67percent") }
+                }
+                Divider()
+                Button { importing = true } label: { Label("Import from a spreadsheet (CSV)", systemImage: "square.and.arrow.down") }
             } label: { Image(systemName: "plus") }
-            .accessibilityLabel("Add a fill-up")
+            .accessibilityLabel("Add")
             .disabled(shown.isEmpty)
         }
         .sheet(item: $adding) { car in FuelEditView(car: car, entry: nil) }
+        .sheet(item: $addingCharge) { car in ChargeEditView(car: car, entry: nil) }
+        .sheet(item: $addingMileage) { car in OdometerEditView(car: car, entry: nil) }
+        .sheet(isPresented: $importing) { CSVImportView(cars: shown.isEmpty ? cars : shown) }
         .sheet(item: $editing) { entry in
-            if let car = entry.car { FuelEditView(car: car, entry: entry) }
+            if let car = entry.car {
+                if entry.isCharge { ChargeEditView(car: car, entry: entry) }
+                else if entry.isOdometerOnly { OdometerEditView(car: car, entry: entry) }
+                else { FuelEditView(car: car, entry: entry) }
+            }
         }
     }
 
@@ -101,6 +153,44 @@ struct FuelLogView: View {
             let key = entry.date.formatted(.dateTime.year().month())
             guard seen.insert(key).inserted else { return nil }
             return Calendar.current.dateInterval(of: .month, for: entry.date)?.start
+        }
+    }
+
+    /// Gas or electric, for plug-in hybrids and mixed garages.
+    private var sidePicker: some View {
+        HStack(spacing: 0) {
+            ForEach([("gas", "Gas", "fuelpump.fill"), ("electric", "Electric", "bolt.fill")], id: \.0) { key, title, symbol in
+                let on = side == key
+                Button { withAnimation(.snappy) { energy = key } } label: {
+                    Label(title, systemImage: symbol)
+                        .font(.rounded(14, .bold))
+                        .foregroundStyle(on ? (key == "electric" ? Volt.navy : .white) : .secondary)
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .background {
+                            if on {
+                                Capsule().fill(key == "electric" ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.brand))
+                                    .shadow(color: key == "electric" ? Volt.cyan.opacity(0.6) : .clear, radius: 8)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Color.chip, in: Capsule())
+    }
+
+    private var rangeMenu: some View {
+        Menu {
+            Picker("Range", selection: $range) {
+                Text("3 months").tag(3)
+                Text("6 months").tag(6)
+                Text("1 year").tag(12)
+                Text("All time").tag(600)
+            }
+        } label: {
+            Label(range >= 600 ? "All time" : range == 12 ? "1 year" : "\(range) months", systemImage: "chevron.down")
+                .labelStyle(.titleAndIcon).font(.rounded(11, .bold))
         }
     }
 
@@ -144,7 +234,7 @@ struct FuelLogView: View {
                 switch chart {
                 case "price":
                     ForEach(shown) { car in
-                        ForEach((car.fuelings ?? []).filter { $0.date >= since && $0.pricePerLiter != nil }.sorted { $0.date < $1.date }) { f in
+                        ForEach(car.fillUps.filter { $0.date >= since && $0.pricePerLiter != nil }.sorted { $0.date < $1.date }) { f in
                             LineMark(x: .value("Date", f.date), y: .value("Price", Units.gallons ? f.pricePerLiter! * Units.litersPerGallon : f.pricePerLiter!))
                                 .foregroundStyle(by: .value("Vehicle", car.title))
                                 .interpolationMethod(.catmullRom)
@@ -284,7 +374,9 @@ struct FuelCard: View {
                 }
             }
             HStack(spacing: 6) {
-                if let km = entry.odometerKm { InfoChip(text: Format.distance(km: km)) }
+                if let km = entry.odometerKm { InfoChip(text: Format.distance(km: km)) } else {
+                    InfoChip(text: "Add mileage", symbol: "exclamationmark.circle.fill")
+                }
                 InfoChip(text: "\(Units.number(Units.displayVolume(liters: entry.liters), digits: 2)) \(Units.volumeUnit)")
                 if !entry.grade.isEmpty { InfoChip(text: entry.grade, symbol: "drop.fill") }
                 Spacer(minLength: 0)
@@ -313,7 +405,7 @@ struct FuelCard: View {
     /// Up or down from the fill-up before.
     private var priceTrend: Double? {
         guard let car = entry.car, let price = entry.pricePerLiter else { return nil }
-        let list = car.sortedFuelings
+        let list = car.sortedFillUps
         guard let i = list.firstIndex(of: entry), i + 1 < list.count, let before = list[i + 1].pricePerLiter, abs(price - before) > 0.001 else { return nil }
         return price - before
     }
@@ -360,7 +452,7 @@ struct FuelEditView: View {
     /// Stations used before, most-used first.
     private var knownStations: [String] {
         var counts: [String: Int] = [:]
-        for f in car.fuelings ?? [] where !f.station.isEmpty { counts[f.station, default: 0] += 1 }
+        for f in car.fillUps where !f.station.isEmpty { counts[f.station, default: 0] += 1 }
         return counts.sorted { $0.value > $1.value }.map(\.key).prefix(6).map { $0 }
     }
 
@@ -395,6 +487,7 @@ struct FuelEditView: View {
                             DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute).labelsHidden()
                         }
                         OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
+                        MileageNote(car: car, text: odometer, date: date, excluding: entry)
                     }
                     .formCard()
 
@@ -558,6 +651,7 @@ struct FuelEditView: View {
             .confirmationDialog("Delete this fill-up?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     if let entry {
+                        MileageReminder.cancel(entry)
                         GarageSync.forget(entry)
                         context.delete(entry)
                         try? context.save()
@@ -630,7 +724,7 @@ struct FuelEditView: View {
     private var estimateLine: String {
         let base = "Full tanks give your \(economyUnit)"
         guard fullTank, let shown = resolvedAmount, let odo = parseNumber(odometer).map(Units.km(fromDisplay:)) else { return base + "." }
-        let previous = car.sortedFuelings.first { $0 !== entry && $0.fullTank && $0.date < date && ($0.odometerKm ?? 0) > 0 }
+        let previous = car.sortedFillUps.first { $0 !== entry && $0.fullTank && $0.date < date && ($0.odometerKm ?? 0) > 0 }
         guard let from = previous?.odometerKm, odo > from else { return base + "." }
         let liters = Units.liters(fromDisplay: shown)
         guard liters > 0 else { return base + "." }
@@ -655,7 +749,7 @@ struct FuelEditView: View {
 
     private func load() {
         odometer = ""
-        grade = car.sortedFuelings.first?.grade ?? ""
+        grade = car.sortedFillUps.first?.grade ?? ""
         guard let entry else { return }
         date = entry.date
         amount = numberText(Units.displayVolume(liters: entry.liters), digits: 3)
@@ -705,8 +799,10 @@ struct FuelEditView: View {
         target.notes = notes
         target.address = address
         target.receipt = receipt
+        target.kind = "fuel"
         GarageSync.touch(target)
         car.noteOdometer(target.odometerKm)
+        MileageReminder.update(target)
         if fullTank {
             car.fuelLevelPct = 100
             car.fuelUpdated = date
@@ -961,7 +1057,7 @@ struct TankRange {
 
     /// Distances between full fill-ups, by the fill-up that ended each one.
     static func all(_ car: Car) -> [UUID: Double] {
-        let fills = (car.fuelings ?? []).filter { $0.odometerKm != nil }.sorted { ($0.odometerKm ?? 0) < ($1.odometerKm ?? 0) }
+        let fills = car.fillUps.filter { $0.odometerKm != nil }.sorted { ($0.odometerKm ?? 0) < ($1.odometerKm ?? 0) }
         var out: [UUID: Double] = [:]
         var lastFull: Double?
         for fill in fills {

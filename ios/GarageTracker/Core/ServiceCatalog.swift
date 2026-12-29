@@ -224,7 +224,7 @@ extension Car {
     }
 
     var economyPoints: [EconomyPoint] {
-        let full = (fuelings ?? []).filter { $0.odometerKm != nil }.sorted { $0.date < $1.date }
+        let full = fillUps.filter { $0.odometerKm != nil }.sorted { $0.date < $1.date }
         var out: [EconomyPoint] = []
         var lastFullKm: Double?
         var litersSince = 0.0
@@ -312,7 +312,8 @@ enum CostBook {
         for car in cars {
             for f in car.fuelings ?? [] {
                 if let cost = f.totalCost, cost > 0 {
-                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: .fuel, carID: car.id, title: f.station.isEmpty ? "Fuel" : f.station, diy: false, recordID: f.id))
+                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: .fuel, carID: car.id,
+                                     title: f.station.isEmpty ? (f.isCharge ? "Charging" : "Fuel") : f.station, diy: false, recordID: f.id))
                 }
             }
             for s in car.services ?? [] {

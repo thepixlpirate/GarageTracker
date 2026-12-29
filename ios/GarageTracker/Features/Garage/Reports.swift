@@ -72,6 +72,44 @@ struct ReportFacts {
 
     var mods: [ServiceEntry] { services.filter { $0.category == "mod" || $0.catalog.category == "mod" } }
 
+    /// Lines for "Cost of owning", when the purchase is known.
+    var ownership: [(String, String)]? {
+        guard let bought = car.purchaseDate else { return nil }
+        let end = car.soldDate ?? now
+        var lines: [(String, String)] = []
+        let month = { (d: Date) in d.formatted(.dateTime.month(.abbreviated).year()) }
+        var boughtLine = month(bought)
+        if options.prices, let price = car.purchasePrice { boughtLine += " for \(Units.money(price))" }
+        if let km = car.purchaseOdometerKm { boughtLine += " at \(distance(km))" }
+        lines.append(("Bought", boughtLine))
+        if let sold = car.soldDate {
+            var soldLine = month(sold)
+            if options.prices, let price = car.soldPrice { soldLine += " for \(Units.money(price))" }
+            if let km = car.soldOdometerKm { soldLine += " at \(distance(km))" }
+            lines.append(("Sold", soldLine))
+        }
+        let months = max(1, Calendar.current.dateComponents([.month], from: bought, to: end).month ?? 1)
+        lines.append(("Owned", months >= 12 ? "\(months / 12) yr\(months % 12 > 0 ? " \(months % 12) mo" : "")" : "\(months) mo"))
+        if let from = car.purchaseOdometerKm {
+            let to = car.soldOdometerKm ?? car.odometerKm
+            if to > from { lines.append(("Driven", distance(to - from))) }
+        }
+        guard options.prices else { return lines }
+        let running = CostBook.spends([car]).filter { $0.date >= bought && $0.date <= end }.reduce(0) { $0 + $1.amount }
+        lines.append(("Fuel, upkeep and fees", Units.money(running)))
+        if let price = car.purchasePrice {
+            let total = price - (car.soldPrice ?? 0) + running
+            var line = Units.money(total)
+            line += " · about \(Units.money(total / Double(months)))/mo"
+            if let from = car.purchaseOdometerKm {
+                let driven = Units.displayDistance(km: (car.soldOdometerKm ?? car.odometerKm) - from)
+                if driven > 0 { line += " · \(Units.money(total / driven))/\(Units.distanceUnit)" }
+            }
+            lines.append((car.soldDate == nil ? "Cost so far" : "True cost of owning", line))
+        }
+        return lines
+    }
+
     var totalSpend: Double { services.compactMap(\.total).reduce(0, +) }
     var laborSpend: Double {
         services.flatMap(\.lineItems).filter { $0.name.localizedCaseInsensitiveContains("labor") }.reduce(0) { $0 + $1.total }
@@ -410,9 +448,24 @@ private struct ResaleReportPage: View {
                     }
                 }
 
+                if let owning = facts.ownership {
+                    Box(fill: panel) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Cost of owning").font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
+                            ForEach(owning, id: \.0) { label, value in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(label).font(.system(size: 9.5)).foregroundStyle(soft)
+                                    Spacer()
+                                    Text(value).font(.system(size: 9.5, weight: label.contains("cost") || label.contains("Cost") ? .bold : .regular)).foregroundStyle(ink)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Maintenance history").font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
-                    let recent = Array(facts.services.reversed().prefix(facts.mods.isEmpty ? 9 : 6))
+                    let recent = Array(facts.services.reversed().prefix(facts.mods.isEmpty ? (facts.ownership == nil ? 9 : 5) : (facts.ownership == nil ? 6 : 3)))
                     if recent.isEmpty {
                         Text("No services logged yet.").font(.system(size: 9.5)).foregroundStyle(soft)
                     }
