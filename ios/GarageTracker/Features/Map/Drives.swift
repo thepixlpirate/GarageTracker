@@ -372,14 +372,17 @@ struct DrivePlaybackView: View {
             Text("Drive Summary").font(.rounded(16, .bold)).padding(.top, 20)
             Text("How the drive went").font(.rounded(11)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                summaryTile("gauge.with.needle", Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)), "Top speed")
+                summaryTile(DriveEventKind.speeding.symbol, Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)), "Top speed",
+                            tint: s.speedingSeconds > 0 ? .eventSpeeding : nil)
                 let harsh = s.hardBrakes + s.rapidAccels
                 Button { explaining = s.rapidAccels > s.hardBrakes ? .accel : .braking } label: {
-                    summaryTile("steeringwheel", harsh == 0 ? "Smooth pace" : "\(harsh) harsh", harsh == 0 ? "No harsh events" : "Stops and starts", alert: harsh > 0)
+                    let harshKind: DriveEventKind = s.rapidAccels > s.hardBrakes ? .accel : .braking
+                    summaryTile(harsh == 0 ? "steeringwheel" : harshKind.symbol, harsh == 0 ? "Smooth pace" : "\(harsh) harsh", harsh == 0 ? "No harsh events" : "Stops and starts",
+                                tint: harsh > 0 ? harshKind.color : nil)
                 }.buttonStyle(.plain)
                 Button { explaining = .phone } label: {
-                    summaryTile("iphone.gen3", "\(DriveEventKind.phone.count(hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: s.phoneSeconds)) Phone use",
-                                s.phoneSeconds == 0 ? "Fully focused" : "Phone was used", alert: s.phoneSeconds > 0)
+                    summaryTile(DriveEventKind.phone.symbol, "\(DriveEventKind.phone.count(hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: s.phoneSeconds)) Phone use",
+                                s.phoneSeconds == 0 ? "Fully focused" : "Phone was used", tint: s.phoneSeconds > 0 ? .eventPhone : nil)
                 }.buttonStyle(.plain)
             }
             .padding(.top, 10)
@@ -396,13 +399,15 @@ struct DrivePlaybackView: View {
         }
     }
 
-    private func summaryTile(_ symbol: String, _ value: String, _ label: String, alert: Bool = false) -> some View {
+    /// `tint` is the event's own color (speeding red, phone orange, braking
+    /// purple, fast starts pink), so the tile matches the lines on the map.
+    private func summaryTile(_ symbol: String, _ value: String, _ label: String, tint: Color? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: symbol)
                 .font(.rounded(13, .semibold))
-                .foregroundStyle(alert ? Color.red : Color.brandDeep)
+                .foregroundStyle(tint ?? Color.brandDeep)
                 .frame(width: 30, height: 30)
-                .background((alert ? Color.red : Color.brand).opacity(0.13), in: Circle())
+                .background((tint ?? Color.brand).opacity(0.16), in: Circle())
             Text(value).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(.rounded(10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }

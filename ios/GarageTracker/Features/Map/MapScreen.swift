@@ -271,17 +271,19 @@ struct MapScreen: View {
             }
             }
             if showPlaces {
+                // A place with someone at it shows just the person; their card
+                // shows the place. Map icons can't be tapped to change them.
+                let occupied = Set(shownPeople.compactMap { app.savedPlace(for: $0)?.id })
                 ForEach(app.places) { place in
                     MapCircle(center: place.coordinate, radius: CLLocationDistance(place.radiusM))
                         .foregroundStyle(Color.brand.opacity(0.12))
                         .stroke(Color.brand.opacity(0.6), lineWidth: 1.5)
-                    Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
-                        // Tap to choose how this place looks.
-                        Button { present(.placeLook(place)) } label: {
+                    if !occupied.contains(place.id) {
+                        Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
                             PlaceMarkerView(place: place, version: placeLookVersion, iconOnly: true)
+                                .allowsHitTesting(false)
+                                .accessibilityLabel(place.name)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(place.name): change how it looks")
                     }
                 }
                 if showSuggestions {

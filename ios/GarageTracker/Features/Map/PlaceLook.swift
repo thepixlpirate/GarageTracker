@@ -189,14 +189,13 @@ struct PlaceMarkerView: View {
     var version = 0
     /// Whose look to show (a person's own pick for this place), if any.
     var personId: Int? = nil
-    /// On the map itself: an icon only, never a picture (pictures show in
-    /// people's bubbles and on their pages).
+    /// On the map itself: the picked icon or 3D picture, but never a photo.
     var iconOnly = false
     @AppStorage(PlaceLook.versionKey) private var lookVersion = 0
 
     var body: some View {
         let picked = PlaceLook.current(place, person: personId)
-        let look = iconOnly && (picked == "photo" || picked.hasPrefix("placeart-")) ? PlaceLook.nameIcon(place) : picked
+        let look = iconOnly && picked == "photo" ? PlaceLook.nameIcon(place) : picked
         let owner = PlaceLook.owner(place, person: personId)
         Group {
             if look == "photo", let image = UIImage(contentsOfFile: PlaceLook.photoFile(place.id, person: owner).path) {
@@ -205,7 +204,7 @@ struct PlaceMarkerView: View {
                     .clipShape(Circle())
                     .overlay(Circle().stroke(.white, lineWidth: 2.5))
             } else if look.hasPrefix("placeart-"), UIImage(named: look) != nil {
-                let scale: CGFloat = look.hasPrefix("placeart-3d-") ? 1.9 : 1.5
+                let scale: CGFloat = iconOnly ? 1.45 : look.hasPrefix("placeart-3d-") ? 1.9 : 1.5
                 Image(look).resizable().scaledToFit().frame(width: size * scale, height: size * scale)
             } else {
                 let option = PlaceLook.allOptions.first { $0.id == look } ?? PlaceLook.allOptions.last!

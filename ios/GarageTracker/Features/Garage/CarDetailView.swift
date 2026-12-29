@@ -13,6 +13,9 @@ struct CarDetailView: View {
     @State private var sheet: Sheet?
     @State private var tireChecked: Date?
     @State private var confirmDelete = false
+    /// Once the picture scrolls up under the top bar, the bar gets a solid
+    /// background so Back, Edit and More stay clear and locked in place.
+    @State private var barSolid = false
     @State private var showDetails = false
     @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
@@ -42,6 +45,15 @@ struct CarDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 hero
+                    .background {
+                        GeometryReader { geo in
+                            Color.clear
+                                .onChange(of: geo.frame(in: .global).maxY) { _, bottom in
+                                    let solid = bottom < 170
+                                    if solid != barSolid { withAnimation(.easeInOut(duration: 0.2)) { barSolid = solid } }
+                                }
+                        }
+                    }
                 VStack(alignment: .leading, spacing: 12) {
                     switch car.drive {
                     case .electric:
@@ -80,7 +92,8 @@ struct CarDetailView: View {
         .background(Color.hubBackground)
         .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarBackground(Color.hubBackground, for: .navigationBar)
+        .toolbarBackground(barSolid ? .visible : .hidden, for: .navigationBar)
         .fontDesign(.rounded)
         .toolbar {
             Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }

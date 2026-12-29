@@ -368,8 +368,8 @@ struct TripDetailView: View {
                 mapCard
                 scoreCard
                 HStack(spacing: 8) {
-                    eventTile(.braking, "Hard braking", "\(trip.hardBrakes)", "", trip.hardBrakes > 0 ? .orange : nil)
-                    eventTile(.accel, "Fast starts", "\(trip.rapidAccels)", "", trip.rapidAccels > 0 ? .orange : nil)
+                    eventTile(.braking, "Hard braking", "\(trip.hardBrakes)", "", trip.hardBrakes > 0 ? .eventBraking : nil)
+                    eventTile(.accel, "Fast starts", "\(trip.rapidAccels)", "", trip.rapidAccels > 0 ? .eventAccel : nil)
                     eventTile(.speeding, "Speeding", trip.speedingSeconds < 1 ? "0" : Duration.seconds(trip.speedingSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)),
                               trip.speedingSeconds < 1 ? "" : "Over limit", trip.speedingSeconds >= 1 ? .red : nil)
                 }

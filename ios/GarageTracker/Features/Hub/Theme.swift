@@ -37,9 +37,9 @@ extension Color {
 
     // Driving event colors (soft fills with a dark symbol on top).
     static let eventSpeeding = Color(hex: 0xE5484D)
-    static let eventPhone = Color(hex: 0x14B8A6)
+    static let eventPhone = Color(hex: 0xF97316)
     static let eventAccel = Color(hex: 0xEC4899)
-    static let eventBraking = Color(hex: 0xF5C518)
+    static let eventBraking = Color(hex: 0x9B5CF6)
     static let eventTopSpeed = Color(hex: 0xDDF3E2)
 }
 

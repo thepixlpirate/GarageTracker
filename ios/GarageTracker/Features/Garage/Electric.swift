@@ -1137,6 +1137,17 @@ struct ChargeSpeedChart: View {
     }
     private var top: Double { max(12, (charges.compactMap(\.averageKW).max() ?? 10) * 1.15) }
 
+    /// Bars sit on a number line, so they need a set width to show up.
+    private func barWidth(_ count: Int) -> CGFloat { max(6, min(24, 220 / CGFloat(max(count, 1)))) }
+
+    /// About four dates under the chart: the first, the newest and a couple
+    /// between, so they don't run into each other.
+    private func showsLabel(_ i: Int, count: Int) -> Bool {
+        if count <= 4 || i == count - 1 || i == 0 { return true }
+        let step = max(2, Int((Double(count) / 3).rounded()))
+        return i % step == 0 && count - 1 - i >= step / 2 + 1
+    }
+
     private func color(_ spot: String) -> Color {
         switch spot {
         case "Fast": return Volt.cyan
@@ -1185,7 +1196,8 @@ struct ChargeSpeedChart: View {
 
                 Chart {
                     ForEach(Array(list.enumerated()), id: \.offset) { index, c in
-                        BarMark(x: .value("Charge", index), y: .value("kW", c.averageKW ?? 0), width: .ratio(0.6))
+                        BarMark(x: .value("Charge", index), yStart: .value("kW", 0), yEnd: .value("kW", c.averageKW ?? 0),
+                                width: .fixed(barWidth(list.count)))
                             .foregroundStyle(color(c.chargeSpot).gradient)
                             .cornerRadius(5)
                             .opacity(picked == nil || picked == index ? 1 : 0.35)
@@ -1203,7 +1215,7 @@ struct ChargeSpeedChart: View {
                 .chartXAxis {
                     AxisMarks(values: Array(list.indices)) { value in
                         if let i = value.as(Int.self), list.indices.contains(i),
-                           list.count <= 8 || i % max(1, list.count / 6) == 0 || i == newest {
+                           showsLabel(i, count: list.count) {
                             AxisValueLabel {
                                 Text(list[i].date.formatted(.dateTime.month(.abbreviated).day()))
                             }
