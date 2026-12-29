@@ -207,11 +207,7 @@ struct SOSFlowView: View {
                         .font(.rounded(24, .bold)).foregroundStyle(.white)
                     SOSDial(left: left, total: 10)
                         .frame(width: 270, height: 270)
-                    Text("Your location & live status will be sent to your group\(safety.contacts.isEmpty ? "" : ", and a text to your emergency contacts will be ready").")
-                        .font(.rounded(18, .medium)).foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 28)
-                        .fixedSize(horizontal: false, vertical: true)
+                    recipients
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
@@ -254,8 +250,6 @@ struct SOSFlowView: View {
                     Text(spotLine ?? "Finding your location…").lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .font(.rounded(12, .semibold)).foregroundStyle(.white)
-                Text(alertLine).font(.rounded(11)).foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity)
@@ -269,11 +263,69 @@ struct SOSFlowView: View {
         .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse.toggle() } }
     }
 
+    /// Who the SOS goes to, as name chips on a glass card.
+    private var recipients: some View {
+        let people = app.hasFamily ? family : []
+        return VStack(spacing: 10) {
+            Text("Your location & live status will be sent to\(people.isEmpty ? "" : " your group").")
+                .font(.rounded(15, .medium)).foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if !people.isEmpty || !safety.contacts.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(people, id: \.userId) { person in
+                            HStack(spacing: 7) {
+                                PersonAvatar(driver: person, size: 26, ringWidth: 0)
+                                    .overlay(alignment: .bottomTrailing) {
+                                        // Green when their phone checked in lately.
+                                        if let seen = person.seenAt, Date().timeIntervalSince(seen) < 600 {
+                                            Circle().fill(.green).frame(width: 9, height: 9)
+                                                .overlay(Circle().stroke(Color(red: 0.2, green: 0.05, blue: 0.05), lineWidth: 1.5))
+                                        }
+                                    }
+                                Text(person.name).font(.rounded(14, .semibold)).foregroundStyle(.white).lineLimit(1)
+                            }
+                            .padding(.leading, 5).padding(.trailing, 12).padding(.vertical, 5)
+                            .background(.white.opacity(0.08), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.15), lineWidth: 1))
+                        }
+                        ForEach(safety.contacts) { contact in
+                            HStack(spacing: 7) {
+                                Image(systemName: "phone.fill").font(.rounded(11, .bold)).foregroundStyle(.white)
+                                    .frame(width: 26, height: 26).background(.white.opacity(0.18), in: Circle())
+                                Text(contact.name).font(.rounded(14, .semibold)).foregroundStyle(.white).lineLimit(1)
+                            }
+                            .padding(.leading, 5).padding(.trailing, 12).padding(.vertical, 5)
+                            .background(.white.opacity(0.08), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.15), lineWidth: 1))
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .fixedSize(horizontal: people.count + safety.contacts.count <= 2, vertical: false)
+            }
+            Text(alertLine).font(.rounded(12)).foregroundStyle(.white.opacity(0.55))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1))
+        .padding(.horizontal, 22)
+    }
+
     private var alertLine: String {
         let names = family.map(\.firstName)
         if app.hasFamily, !names.isEmpty {
-            let shown = names.prefix(4).joined(separator: ", ") + (names.count > 4 ? " +\(names.count - 4)" : "")
-            return "\(shown) will be alerted right away."
+            let shown: String
+            switch names.count {
+            case 1: shown = names[0]
+            case 2: shown = "\(names[0]) & \(names[1])"
+            default: shown = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " +\(names.count - 3)" : "")
+            }
+            return "\(shown) will be alerted right away\(safety.contacts.isEmpty ? "" : ", and a text to your emergency contacts will be ready")."
         }
         if !safety.contacts.isEmpty { return "Your emergency contacts' text will be ready to send." }
         return "Add people or emergency contacts so your SOS reaches someone."
@@ -427,41 +479,80 @@ struct SlideToCancel: View {
     }
 }
 
-/// The countdown dial: a glowing ring with one section per second that empties as time runs out.
+/// The countdown dial: a ring of square-ended sections, one per second,
+/// that go dark as time runs out, with a fine tick ring and numbers around it.
 struct SOSDial: View {
     let left: Int
     let total: Int
 
+    private let red = Color(red: 1, green: 0.27, blue: 0.25)
+
     var body: some View {
         let sections = max(total, 1)
-        ZStack {
-            Circle().fill(RadialGradient(colors: [Color(red: 0.45, green: 0.04, blue: 0.04), Color(red: 0.15, green: 0.01, blue: 0.01)], center: .center, startRadius: 10, endRadius: 140))
-            Circle().stroke(Color(red: 1, green: 0.3, blue: 0.28), lineWidth: 3)
-                .shadow(color: .red, radius: 12)
-            // One section for each second; a section goes dark as each second passes.
-            ForEach(0..<sections, id: \.self) { i in
-                let start = Double(i) / Double(sections)
-                let gap = 0.012
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            let dial = size * 0.80
+            ZStack {
+                // The face.
                 Circle()
-                    .trim(from: start + gap, to: start + 1 / Double(sections) - gap)
-                    .stroke(i < left ? Color(red: 1, green: 0.42, blue: 0.4) : Color.red.opacity(0.18),
-                            style: StrokeStyle(lineWidth: 16, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 224, height: 224)
-                    .shadow(color: i < left ? .red.opacity(0.7) : .clear, radius: 6)
+                    .fill(RadialGradient(colors: [Color(red: 0.42, green: 0.04, blue: 0.04), Color(red: 0.12, green: 0.01, blue: 0.01)],
+                                         center: .center, startRadius: 10, endRadius: dial / 2))
+                    .frame(width: dial, height: dial)
+                // Outer ring with fine ticks.
+                Circle().stroke(red.opacity(0.9), lineWidth: 2)
+                    .frame(width: dial, height: dial)
+                    .shadow(color: .red, radius: 10)
+                ForEach(0..<60, id: \.self) { i in
+                    Rectangle()
+                        .fill(.white.opacity(i % 6 == 0 ? 0.7 : 0.35))
+                        .frame(width: i % 6 == 0 ? 2 : 1, height: i % 6 == 0 ? 9 : 5)
+                        .offset(y: -dial / 2 + 8)
+                        .rotationEffect(.degrees(Double(i) * 6))
+                }
+                // One section per second, square ends with a small gap.
+                ForEach(0..<sections, id: \.self) { i in
+                    let start = Double(i) / Double(sections)
+                    let gap = 0.008
+                    let on = i < left
+                    let ring = dial - 44
+                    Circle()
+                        .trim(from: start + gap, to: start + 1 / Double(sections) - gap)
+                        .stroke(on ? AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.42), red], startPoint: .top, endPoint: .bottom))
+                                   : AnyShapeStyle(Color.red.opacity(0.14)),
+                                style: StrokeStyle(lineWidth: 22, lineCap: .butt))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: ring, height: ring)
+                        .shadow(color: on ? .red.opacity(0.8) : .clear, radius: 8)
+                }
+                .animation(.easeInOut(duration: 0.45), value: left)
+                // Thin inner ring.
+                Circle().stroke(red.opacity(0.55), lineWidth: 1.5)
+                    .frame(width: dial - 78, height: dial - 78)
+                // A dot at the top, and the numbers around the outside.
+                Circle().fill(red).frame(width: 7, height: 7)
+                    .shadow(color: .red, radius: 4)
+                    .offset(y: -dial / 2 - 12)
+                ForEach(1...sections, id: \.self) { n in
+                    let angle = (Double(n) - 0.5) / Double(sections) * 2 * .pi
+                    let r = dial / 2 + 18
+                    Text("\(n)")
+                        .font(.rounded(12, .medium))
+                        .foregroundStyle(.white.opacity(n <= left ? 0.6 : 0.25))
+                        .offset(x: CGFloat(sin(angle)) * r, y: -CGFloat(cos(angle)) * r)
+                }
+                VStack(spacing: 0) {
+                    Text("\(left)")
+                        .font(.rounded(dial * 0.42, .heavy))
+                        .foregroundStyle(.white)
+                        .shadow(color: .red.opacity(0.9), radius: 14)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.spring(response: 0.35, dampingFraction: 0.6), value: left)
+                    Text(left == 1 ? "SECOND" : "SECONDS")
+                        .font(.rounded(17, .bold)).foregroundStyle(Color(red: 1, green: 0.4, blue: 0.38))
+                        .offset(y: -6)
+                }
             }
-            .animation(.easeInOut(duration: 0.5), value: left)
-            VStack(spacing: 0) {
-                Text("\(left)")
-                    .font(.rounded(110, .heavy))
-                    .foregroundStyle(.white)
-                    .shadow(color: .red.opacity(0.9), radius: 14)
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: left)
-                Text(left == 1 ? "SECOND" : "SECONDS")
-                    .font(.rounded(18, .bold)).foregroundStyle(Color(red: 1, green: 0.4, blue: 0.38))
-                    .offset(y: -8)
-            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .scaleEffect(left <= 3 ? (left.isMultiple(of: 2) ? 1.03 : 0.98) : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.5), value: left)
