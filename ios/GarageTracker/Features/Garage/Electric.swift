@@ -893,3 +893,151 @@ struct MissingMileageBanner: View {
         }
     }
 }
+
+// MARK: - One charge
+
+/// A charge's receipt page, in the electric look: energy, battery before and
+/// after, what it added in range, the price, the receipt and delete.
+struct ChargeDetailView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var entry: FuelEntry
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var showReceipt = false
+
+    private var efficiency: Double? {
+        entry.car?.efficiencyPoints.first { $0.date == entry.date }?.kmPerKWh
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                receipt
+                if let km = efficiency {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Efficiency since the last charge").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                            Text(Units.number(Volt.value(km), digits: 1)).font(.figure(34))
+                            + Text(" \(Volt.unit)").font(.rounded(14)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "bolt.fill").font(.system(size: 26, weight: .bold))
+                            .foregroundStyle(Volt.gradient).shadow(color: Volt.cyan.opacity(0.7), radius: 6)
+                    }
+                    .card()
+                }
+                if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(13)).card() }
+                if let data = entry.receipt, let image = UIImage(data: data) {
+                    Button { showReceipt = true } label: {
+                        HStack(spacing: 10) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 46, height: 59).clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text("Receipt").font(.rounded(14, .bold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .sheet(isPresented: $showReceipt) { ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() } }
+                }
+                Button("Delete this charge", role: .destructive) { confirmDelete = true }
+                    .font(.rounded(13, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
+            }
+            .padding(16)
+        }
+        .background(
+            LinearGradient(colors: [Volt.cyan.opacity(0.18), Color.hubBackground], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+        .navigationTitle("Charge")
+        .navigationBarTitleDisplayMode(.inline)
+        .fontDesign(.default)
+        .toolbar { Button("Edit") { editing = true } }
+        .sheet(isPresented: $editing) {
+            if let car = entry.car { ChargeEditView(car: car, entry: entry) }
+        }
+        .confirmationDialog("Delete this charge?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                MileageReminder.cancel(entry)
+                context.delete(entry)
+                try? context.save()
+                dismiss()
+            }
+        }
+    }
+
+    /// The charge drawn as a glowing receipt.
+    private var receipt: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Charge").font(.rounded(24, .bold))
+                    Text(entry.date.formatted(date: .abbreviated, time: .shortened)).font(.rounded(13)).foregroundStyle(.white.opacity(0.65))
+                }
+                Spacer()
+                Image(systemName: Volt.symbol(for: entry.chargeSpot))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Volt.navy)
+                    .frame(width: 46, height: 46)
+                    .background(Volt.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: Volt.cyan.opacity(0.7), radius: 8)
+            }
+            if let from = entry.batteryFrom, let to = entry.batteryTo {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(from)%").font(.rounded(22, .bold)).foregroundStyle(.white.opacity(0.7))
+                        Image(systemName: "arrow.right").foregroundStyle(Volt.cyan)
+                        Text("\(to)%").font(.rounded(22, .bold)).foregroundStyle(Volt.gradient)
+                            .shadow(color: Volt.cyan.opacity(0.7), radius: 6)
+                        Spacer()
+                        Text("+\(to - from)%").font(.rounded(13, .bold)).foregroundStyle(Volt.cyan)
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.1))
+                            Capsule().fill(.white.opacity(0.22)).frame(width: geo.size.width * CGFloat(from) / 100)
+                            Capsule().fill(Volt.gradient)
+                                .frame(width: geo.size.width * CGFloat(max(0, to - from)) / 100)
+                                .offset(x: geo.size.width * CGFloat(from) / 100)
+                                .shadow(color: Volt.cyan.opacity(0.8), radius: 6)
+                        }
+                    }
+                    .frame(height: 12)
+                }
+            }
+            VStack(spacing: 10) {
+                row("Where", [entry.chargeSpot, entry.station].filter { !$0.isEmpty }.joined(separator: " · ").nilIfEmpty ?? "-")
+                row("Energy added", "\(Units.number(entry.kWh, digits: 1)) kWh")
+                if let size = entry.car?.batteryKWh, size > 0 {
+                    row("Battery size", "\(Units.number(size, digits: 0)) kWh (\(Int((entry.kWh / size * 100).rounded()))% of it)")
+                }
+                if let avg = entry.car?.averageKmPerKWh {
+                    row("Range added", "About \(Format.distance(km: entry.kWh * avg))")
+                }
+                if let price = entry.pricePerKWh { row("Price", "\(Units.money(price)) per kWh") }
+                row("Odometer", entry.odometerKm.map { Format.distance(km: $0) } ?? "Not added yet")
+            }
+            Rectangle().fill(Volt.gradient.opacity(0.5)).frame(height: 1)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Total").font(.rounded(15)).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Text(entry.totalCost.map(Units.money) ?? "Not added").font(.rounded(34, .bold))
+                    .foregroundStyle(Volt.gradient).shadow(color: Volt.cyan.opacity(0.5), radius: 8)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .background(Volt.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Volt.gradient.opacity(0.55), lineWidth: 1))
+        .shadow(color: Volt.blue.opacity(0.3), radius: 16, y: 8)
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.rounded(14)).foregroundStyle(.white.opacity(0.6))
+            Spacer()
+            Text(value).font(.rounded(14, .semibold)).multilineTextAlignment(.trailing)
+        }
+    }
+}

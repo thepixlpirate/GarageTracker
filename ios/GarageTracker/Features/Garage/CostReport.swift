@@ -224,7 +224,7 @@ struct CostReportView: View {
                         .background(kind.color)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(moneyShort(amount)).font(.rounded(20, .bold))
-                            Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : (list.count == 1 ? "record" : "records"))")
+                            Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : kind == .charging ? (list.count == 1 ? "charge" : "charges") : (list.count == 1 ? "record" : "records"))")
                                 .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                         .padding(14)
@@ -260,11 +260,14 @@ struct CostReportView: View {
 
     private var smallStats: some View {
         let fuel = spends.filter { $0.category == .fuel }
+        let charges = spends.filter { $0.category == .charging }
+        let useCharges = fuel.isEmpty && !charges.isEmpty
+        let list = useCharges ? charges : fuel
         let days = max(1, period.duration / 86400)
         return HStack(spacing: 10) {
             mini(distanceKm > 0 ? Units.money(total / Units.displayDistance(km: distanceKm)) : "-", "Per \(Units.distanceUnit)")
             mini(Units.money(total / days), "Per day")
-            mini(fuel.isEmpty ? "-" : moneyShort(fuel.reduce(0) { $0 + $1.amount } / Double(fuel.count)), "Avg fill-up")
+            mini(list.isEmpty ? "-" : moneyShort(list.reduce(0) { $0 + $1.amount } / Double(list.count)), useCharges ? "Avg charge" : "Avg fill-up")
         }
     }
 
@@ -488,7 +491,7 @@ struct SpendListView: View {
     private func row(_ spend: Spend) -> some View {
         HStack(spacing: 12) {
             GTIcon(name: "spend-\(spend.category.rawValue)", symbol: spend.category.symbol, size: 17)
-                .foregroundStyle(spend.category.color)
+                .foregroundStyle(spend.category == .charging ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(spend.category.color))
                 .frame(width: 33, height: 33)
                 .background(spend.category.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
@@ -506,7 +509,9 @@ struct SpendListView: View {
     @ViewBuilder
     private func destination(_ spend: Spend) -> some View {
         let car = cars.first { $0.id == spend.carID }
-        if let fuel = car?.fuelings?.first(where: { $0.id == spend.recordID }) {
+        if let charge = car?.fuelings?.first(where: { $0.id == spend.recordID && $0.isCharge }) {
+            ChargeDetailView(entry: charge)
+        } else if let fuel = car?.fuelings?.first(where: { $0.id == spend.recordID }) {
             FuelDetailView(entry: fuel)
         } else if let service = car?.services?.first(where: { $0.id == spend.recordID }) {
             ServiceDetailView(entry: service)

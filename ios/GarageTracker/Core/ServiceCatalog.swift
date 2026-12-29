@@ -260,11 +260,12 @@ extension ServiceEntry {
 /// One spend, from any record, for reports.
 struct Spend: Identifiable, Hashable {
     enum Category: String, CaseIterable, Identifiable {
-        case fuel, service, repair, mods, documents
+        case fuel, charging, service, repair, mods, documents
         var id: String { rawValue }
         var label: String {
             switch self {
             case .fuel: return "Fuel"
+            case .charging: return "Charges"
             case .service: return "Upkeep"
             case .repair: return "Repairs"
             case .mods: return "Mods"
@@ -275,6 +276,8 @@ struct Spend: Identifiable, Hashable {
             switch self {
             // Shades of blue, light to dark, so they still tell apart on a chart.
             case .fuel: return Color(red: 0.66, green: 0.84, blue: 0.96)
+            // Electric cyan, so charging stands apart from gas.
+            case .charging: return Color(red: 0.25, green: 0.80, blue: 0.97)
             case .service: return Color(red: 0.35, green: 0.64, blue: 0.91)
             case .repair: return Color(red: 0.24, green: 0.50, blue: 0.86)
             case .mods: return Color(red: 0.16, green: 0.36, blue: 0.79)
@@ -282,11 +285,12 @@ struct Spend: Identifiable, Hashable {
             }
         }
         /// Text on top of this color: dark on the lightest one, white on the rest.
-        var onColor: Color { self == .fuel ? Color(red: 0.06, green: 0.20, blue: 0.40) : .white }
+        var onColor: Color { self == .fuel || self == .charging ? Color(red: 0.05, green: 0.16, blue: 0.34) : .white }
 
         var symbol: String {
             switch self {
             case .fuel: return "fuelpump.fill"
+            case .charging: return "bolt.car.fill"
             case .service: return "wrench.adjustable.fill"
             case .repair: return "hammer.fill"
             case .mods: return "wand.and.stars"
@@ -312,7 +316,7 @@ enum CostBook {
         for car in cars {
             for f in car.fuelings ?? [] {
                 if let cost = f.totalCost, cost > 0 {
-                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: .fuel, carID: car.id,
+                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: f.isCharge ? .charging : .fuel, carID: car.id,
                                      title: f.station.isEmpty ? (f.isCharge ? "Charging" : "Fuel") : f.station, diy: false, recordID: f.id))
                 }
             }

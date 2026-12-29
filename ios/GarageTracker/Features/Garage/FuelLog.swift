@@ -111,7 +111,7 @@ struct FuelLogView: View {
                     ForEach(list) { entry in
                         let showCar = carID == nil && cars.count > 1
                         if entry.isCharge {
-                            Button { editing = entry } label: { ChargeCard(entry: entry, showCar: showCar) }.buttonStyle(.plain)
+                            NavigationLink { ChargeDetailView(entry: entry) } label: { ChargeCard(entry: entry, showCar: showCar) }.buttonStyle(.plain)
                         } else if entry.isOdometerOnly {
                             Button { editing = entry } label: { OdometerCard(entry: entry, showCar: showCar) }.buttonStyle(.plain)
                         } else {

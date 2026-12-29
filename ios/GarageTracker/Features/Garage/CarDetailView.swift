@@ -43,9 +43,21 @@ struct CarDetailView: View {
             VStack(alignment: .leading, spacing: 10) {
                 hero
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        economyCard
+                    switch car.drive {
+                    case .electric:
+                        // No oil: efficiency takes the whole row.
+                        electricCard
+                    case .plugin:
+                        HStack(spacing: 12) {
+                            gasEconomyCard
+                            electricCard
+                        }
                         oilCard
+                    default:
+                        HStack(spacing: 12) {
+                            gasEconomyCard
+                            oilCard
+                        }
                     }
                     actions
                     dueCard
@@ -275,11 +287,6 @@ struct CarDetailView: View {
         return Units.displayDistance(km: (car.odometerKm - first.1) / months)
     }
 
-    @ViewBuilder
-    private var economyCard: some View {
-        if car.drive == .electric { electricCard } else { gasEconomyCard }
-    }
-
     /// For electric vehicles: mi/kWh in the electric look.
     private var electricCard: some View {
         NavigationLink { FuelLogView(carID: car.id) } label: {
@@ -404,19 +411,29 @@ struct CarDetailView: View {
     private var actions: some View {
         HStack(spacing: 10) {
             Button { sheet = .service } label: {
-                Label("Log service", systemImage: "wrench.adjustable")
+                Label(car.drive == .plugin ? "Service" : "Log service", systemImage: "wrench.adjustable")
                     .font(.rounded(14, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color(hex: 0x3A4658), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { sheet = car.drive == .electric ? .charge : .fuel } label: {
-                Label(car.drive == .electric ? "Add charge" : "Add fill-up", systemImage: car.drive == .electric ? "bolt.fill" : "fuelpump.fill")
+                Label(car.drive == .electric ? "Add charge" : car.drive == .plugin ? "Fill-up" : "Add fill-up", systemImage: car.drive == .electric ? "bolt.fill" : "fuelpump.fill")
                     .font(.rounded(14, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color.brand, in: Capsule())
             }
             .buttonStyle(.plain)
+            if car.drive == .plugin {
+                Button { sheet = .charge } label: {
+                    Label("Charge", systemImage: "bolt.fill")
+                        .font(.rounded(14, .semibold)).foregroundStyle(Volt.navy)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .background(Volt.gradient, in: Capsule())
+                        .shadow(color: Volt.cyan.opacity(0.5), radius: 6)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
