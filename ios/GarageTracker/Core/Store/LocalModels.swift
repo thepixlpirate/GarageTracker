@@ -257,6 +257,14 @@ final class FuelEntry {
     /// Battery before and after, in percent, for a charge.
     var batteryFrom: Int?
     var batteryTo: Int?
+    /// How long it charged, in minutes (for the charging speed).
+    var chargeMinutes: Int?
+
+    /// Average charging speed in kW, when the time is known.
+    var averageKW: Double? {
+        guard isCharge, let chargeMinutes, chargeMinutes > 0, kWh > 0 else { return nil }
+        return kWh / (Double(chargeMinutes) / 60)
+    }
 
     var isFuel: Bool { kind == "fuel" || kind.isEmpty }
     var isCharge: Bool { kind == "charge" }

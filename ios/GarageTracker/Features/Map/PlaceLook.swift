@@ -76,10 +76,12 @@ enum PlaceLook {
         ("Homes", "home", 48), ("Work", "work", 25), ("School", "school", 12),
         ("Places", "places", 27), ("Unusual", "fun", 29),
     ]
+    /// Pictures taken out (cut off badly).
+    private static let removed: Set<String> = ["placeart-3d-home-09"]
     static let threeD: [(section: String, models: [Model])] = threeDSets.map { title, slug, count in
         (title, (1...count).map { n in
             Model(id: String(format: "placeart-3d-%@-%02d", slug, n), label: "\(title) picture \(n)")
-        })
+        }.filter { !removed.contains($0.id) })
     }
     static func model(_ id: String) -> Model? { threeD.flatMap(\.models).first { $0.id == id } }
 
@@ -357,21 +359,26 @@ struct PlaceLookPicker: View {
 
     /// The 3D miniatures, a section each for homes, work, school, places and unusual.
     private var threeDGrid: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        // One grid with a heading per section (several grids in one scroll
+        // made fast scrolling jump back up).
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(PlaceLook.threeD, id: \.section) { section in
-                Text(section.section.uppercased())
-                    .font(.rounded(12, .bold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                Section {
                     ForEach(section.models) { model in
                         tile(selected: choice == model.id) { choice = model.id } content: {
-                            Image(model.id).resizable().scaledToFit()
-                                .frame(height: 64)
+                            ThreeDThumb(name: model.id)
+                                .frame(width: 64, height: 64)
                                 .padding(4)
                                 .accessibilityLabel(model.label)
                         }
+                        .frame(height: 96)
                     }
+                } header: {
+                    Text(section.section.uppercased())
+                        .font(.rounded(12, .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
                 }
             }
         }
@@ -397,5 +404,32 @@ struct PlaceLookPicker: View {
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(selected ? Color.brand : .clear, lineWidth: 3))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+/// A 3D picture shrunk once to tile size and kept, so scrolling the grid fast
+/// doesn't decode the big image over and over.
+struct ThreeDThumb: View {
+    let name: String
+    @State private var image: UIImage?
+
+    private static let cache = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        Group {
+            if let image = image ?? Self.cache.object(forKey: name as NSString) {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: name) {
+            if let cached = Self.cache.object(forKey: name as NSString) { image = cached; return }
+            guard let full = UIImage(named: name) else { return }
+            let small = await full.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192)) ?? full
+            Self.cache.setObject(small, forKey: name as NSString)
+            image = small
+        }
     }
 }

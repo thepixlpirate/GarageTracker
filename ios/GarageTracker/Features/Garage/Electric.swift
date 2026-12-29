@@ -133,12 +133,12 @@ struct ElectricLogSection: View {
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                ForEach([("efficiency", Volt.unit), ("price", "Price"), ("energy", "kWh")], id: \.0) { key, title in
+                ForEach([("efficiency", Volt.unit), ("speed", "Speed"), ("price", "Price"), ("energy", "kWh")], id: \.0) { key, title in
                     Button { withAnimation(.snappy) { chart = key } } label: {
                         Text(title)
                             .font(.rounded(12, .bold))
                             .foregroundStyle(chart == key ? Volt.navy : .white.opacity(0.75))
-                            .padding(.horizontal, 12).frame(height: 28)
+                            .padding(.horizontal, 10).frame(height: 28)
                             .background(chart == key ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.white.opacity(0.08)), in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -150,6 +150,10 @@ struct ElectricLogSection: View {
                     .shadow(color: Volt.cyan.opacity(0.8), radius: 6)
             }
             headline
+            if chart == "speed" {
+                ChargeSpeedChart(charges: charges.filter { $0.averageKW != nil && $0.batteryFrom != nil })
+                    .frame(height: 170)
+            } else {
             Chart {
                 switch chart {
                 case "price":
@@ -198,6 +202,7 @@ struct ElectricLogSection: View {
             .shadow(color: Volt.cyan.opacity(0.45), radius: 8)
             .growIn($grow, key: chart)
             .frame(height: 160)
+            }
         }
         .foregroundStyle(.white)
         .padding(16)
@@ -213,6 +218,14 @@ struct ElectricLogSection: View {
             let prices = charges.compactMap(\.pricePerKWh)
             line("Average price", prices.isEmpty ? "-" : Units.money(prices.reduce(0, +) / Double(prices.count)), "per kWh",
                  prices.isEmpty ? "Add the cost to your charges" : "Low \(Units.money(prices.min()!)) · High \(Units.money(prices.max()!))")
+        case "speed":
+            let speeds = charges.compactMap(\.averageKW)
+            if speeds.isEmpty {
+                line("Charging speed", "-", "kW", "Add how long a charge took to see its speed")
+            } else {
+                line("Fastest charge", Units.number(speeds.max()!, digits: 0), "kW",
+                     "Average \(Units.number(speeds.reduce(0, +) / Double(speeds.count), digits: 1)) kW · by battery %")
+            }
         case "energy":
             let total = charges.reduce(0) { $0 + $1.kWh }
             line("Energy added", Units.number(total), "kWh", "\(charges.count) charging \(charges.count == 1 ? "session" : "sessions")")
@@ -323,6 +336,7 @@ struct ChargeCard: View {
                     InfoChip(text: "Add mileage", symbol: "exclamationmark.circle.fill", onDark: true)
                 }
                 if let price = entry.pricePerKWh { InfoChip(text: "\(Units.money(price))/kWh", onDark: true) }
+                if let kW = entry.averageKW { InfoChip(text: "\(Units.number(kW, digits: kW < 20 ? 1 : 0)) kW", symbol: "bolt.fill", onDark: true) }
                 if entry.receipt != nil { InfoChip(text: "Receipt", symbol: "doc.text.fill", onDark: true) }
                 Spacer(minLength: 0)
             }
@@ -359,6 +373,8 @@ struct ChargeEditView: View {
     @State private var scanning = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var readNote: String?
+    @State private var hours = ""
+    @State private var minutes = ""
 
     private var energy: Double? {
         if let k = parseNumber(kWh), k > 0 { return k }
@@ -448,6 +464,25 @@ struct ChargeEditView: View {
                             TextField("0.00", text: $total).keyboardType(.decimalPad).font(.rounded(22, .semibold))
                         }
                         .formBox(minHeight: 52)
+                        FormLabel("How long it charged")
+                        HStack(spacing: 10) {
+                            HStack(spacing: 4) {
+                                TextField("0", text: $hours).keyboardType(.numberPad).fixedSize()
+                                Text("hr").foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                            }
+                            .font(.rounded(17)).formBox()
+                            HStack(spacing: 4) {
+                                TextField("0", text: $minutes).keyboardType(.numberPad).fixedSize()
+                                Text("min").foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                            }
+                            .font(.rounded(17)).formBox()
+                            if let kW = speed {
+                                Text("\(Units.number(kW, digits: kW < 20 ? 1 : 0)) kW")
+                                    .font(.rounded(15, .bold)).foregroundStyle(Volt.blue)
+                            }
+                        }
                         Text(car.batteryKWh == nil
                              ? "Fill any two of energy, price and total. Add the battery size on the vehicle to work out energy from the %."
                              : "Leave energy empty and it's worked out from the battery %.")
@@ -560,6 +595,11 @@ struct ChargeEditView: View {
         if let k = found.kWh { kWh = numberText(k, digits: 2); parts.append("kWh") }
         if let p = found.perKWh { perKWh = numberText(p, digits: 2); autoPrice = false; parts.append("price") }
         if let t = found.total { total = numberText(t, digits: 2); parts.append("total") }
+        if let m = found.minutes {
+            hours = m >= 60 ? String(m / 60) : ""
+            minutes = m % 60 > 0 ? String(m % 60) : ""
+            parts.append("time")
+        }
         if let name = found.network, station.isEmpty {
             station = name
             if spot == "Home" { spot = name.contains("Super") || name.contains("Electrify") || name.contains("EVgo") ? "Fast" : "Public" }
@@ -572,6 +612,17 @@ struct ChargeEditView: View {
             Text(label).font(.rounded(12)).foregroundStyle(.white.opacity(0.7)).frame(width: 78, alignment: .leading)
             Slider(value: value, in: range, step: 1).tint(Volt.cyan)
         }
+    }
+
+    private var totalMinutes: Int? {
+        let m = (Int(hours) ?? 0) * 60 + (Int(minutes) ?? 0)
+        return m > 0 ? m : nil
+    }
+
+    /// Average speed, from the energy and the time.
+    private var speed: Double? {
+        guard let m = totalMinutes, let energy else { return nil }
+        return energy / (Double(m) / 60)
     }
 
     @State private var autoPrice = false
@@ -594,6 +645,10 @@ struct ChargeEditView: View {
         station = entry.station
         notes = entry.notes
         receipt = entry.receipt
+        if let m = entry.chargeMinutes {
+            hours = m >= 60 ? String(m / 60) : ""
+            minutes = m % 60 > 0 ? String(m % 60) : ""
+        }
         trackBattery = entry.batteryFrom != nil
         from = Double(entry.batteryFrom ?? 20)
         to = Double(entry.batteryTo ?? 80)
@@ -618,6 +673,7 @@ struct ChargeEditView: View {
         target.station = station.trimmingCharacters(in: .whitespaces)
         target.notes = notes
         target.receipt = receipt
+        target.chargeMinutes = totalMinutes
         target.batteryFrom = trackBattery ? Int(from) : nil
         target.batteryTo = trackBattery ? Int(to) : nil
         target.fullTank = trackBattery ? to >= 95 : true
@@ -640,6 +696,7 @@ enum ChargeReceipt {
         var perKWh: Double?
         var total: Double?
         var network: String?
+        var minutes: Int?
     }
 
     /// The text in a screenshot or photo.
@@ -680,6 +737,22 @@ enum ChargeReceipt {
             if found.total == nil, line.range(of: #"\b(TOTAL|AMOUNT|CHARGED|PAID|SESSION COST)\b"#, options: .regularExpression) != nil,
                !line.contains("KWH") {
                 found.total = number(#"\$\s*(\d+\.\d{2})\b"#, in: line + " " + next) ?? number(#"(\d+\.\d{2})\b"#, in: line + " " + next)
+            }
+        }
+        // "DURATION 0:42", "42 MIN", "1 HR 5 MIN", "TIME 01:12:30"
+        for line in upper where found.minutes == nil {
+            if line.contains("DURATION") || line.contains("TIME") || line.contains("CHARGING") {
+                if let regex = try? NSRegularExpression(pattern: #"(\d{1,2}):(\d{2})(?::(\d{2}))?"#),
+                   let m = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                   let h = Range(m.range(at: 1), in: line), let mm = Range(m.range(at: 2), in: line) {
+                    found.minutes = (Int(line[h]) ?? 0) * 60 + (Int(line[mm]) ?? 0)
+                }
+            }
+            if found.minutes == nil, let regex = try? NSRegularExpression(pattern: #"(?:(\d+)\s*(?:HR|HRS|HOUR|HOURS|H)\s*)?(\d+)\s*(?:MIN|MINS|MINUTES)\b"#),
+               let m = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) {
+                let h = Range(m.range(at: 1), in: line).flatMap { Int(line[$0]) } ?? 0
+                let mm = Range(m.range(at: 2), in: line).flatMap { Int(line[$0]) } ?? 0
+                if h + mm > 0 { found.minutes = h * 60 + mm }
             }
         }
         let networks = ["TESLA": "Tesla Supercharger", "SUPERCHARGER": "Tesla Supercharger", "ELECTRIFY AMERICA": "Electrify America",
@@ -1016,6 +1089,9 @@ struct ChargeDetailView: View {
                     row("Range added", "About \(Format.distance(km: entry.kWh * avg))")
                 }
                 if let price = entry.pricePerKWh { row("Price", "\(Units.money(price)) per kWh") }
+                if let m = entry.chargeMinutes, let kW = entry.averageKW {
+                    row("Time and speed", "\(m >= 60 ? "\(m / 60) hr " : "")\(m % 60 > 0 ? "\(m % 60) min" : "") · \(Units.number(kW, digits: kW < 20 ? 1 : 0)) kW average")
+                }
                 row("Odometer", entry.odometerKm.map { Format.distance(km: $0) } ?? "Not added yet")
             }
             Rectangle().fill(Volt.gradient.opacity(0.5)).frame(height: 1)
@@ -1038,6 +1114,76 @@ struct ChargeDetailView: View {
             Text(label).font(.rounded(14)).foregroundStyle(.white.opacity(0.6))
             Spacer()
             Text(value).font(.rounded(14, .semibold)).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+
+// MARK: - Charging speed
+
+/// Each charge as a glowing line across the battery % it covered, at its
+/// average speed in kW. A light travels along the latest one.
+struct ChargeSpeedChart: View {
+    let charges: [FuelEntry]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var top: Double { max(12, (charges.compactMap(\.averageKW).max() ?? 10) * 1.2) }
+
+    var body: some View {
+        if charges.isEmpty {
+            VStack(spacing: 8) {
+                Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 30)).foregroundStyle(Volt.gradient)
+                Text("Add how long a charge took, and its speed shows here by battery %.")
+                    .font(.rounded(12)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            Chart {
+                ForEach(charges) { c in
+                    let kW = c.averageKW ?? 0
+                    let from = Double(c.batteryFrom ?? 0), to = Double(c.batteryTo ?? 100)
+                    LineMark(x: .value("Battery", from), y: .value("kW", kW), series: .value("Charge", c.id.uuidString))
+                        .foregroundStyle(Volt.gradient)
+                        .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
+                    LineMark(x: .value("Battery", to), y: .value("kW", kW), series: .value("Charge", c.id.uuidString))
+                        .foregroundStyle(Volt.gradient)
+                        .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
+                }
+            }
+            .chartXScale(domain: 0...100)
+            .chartYScale(domain: 0...top)
+            .chartXAxis {
+                AxisMarks(values: [0, 20, 40, 60, 80, 100]) { value in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }.foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .chartYAxis {
+                AxisMarks { value in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0) kW") }.foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .shadow(color: Volt.cyan.opacity(0.6), radius: 8)
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    if let latest = charges.first, let kW = latest.averageKW, let plot = proxy.plotFrame {
+                        let frame = geo[plot]
+                        let from = Double(latest.batteryFrom ?? 0), to = Double(latest.batteryTo ?? 100)
+                        TimelineView(.animation(paused: reduceMotion)) { context in
+                            let t = reduceMotion ? 1 : (context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4)) / 2.4
+                            if let x = proxy.position(forX: from + (to - from) * t), let y = proxy.position(forY: kW) {
+                                ZStack {
+                                    Circle().fill(Volt.cyan.opacity(0.35)).frame(width: 26, height: 26).blur(radius: 6)
+                                    Circle().fill(.white).frame(width: 10, height: 10)
+                                        .shadow(color: Volt.cyan, radius: 6)
+                                }
+                                .position(x: frame.minX + x, y: frame.minY + y)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

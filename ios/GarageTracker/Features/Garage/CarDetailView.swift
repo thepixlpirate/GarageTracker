@@ -48,11 +48,16 @@ struct CarDetailView: View {
                         // No oil: efficiency takes the whole row.
                         electricCard
                     case .plugin:
-                        HStack(spacing: 12) {
-                            gasEconomyCard
-                            electricCard
+                        // Three small tiles in one row.
+                        HStack(spacing: 8) {
+                            miniTile("Economy", car.averageLPer100km.map { Units.number(Units.gallons ? 235.214583 / $0 : Units.miles ? 282.480936 / $0 : $0, digits: 1) } ?? "-",
+                                     Units.miles ? "MPG" : "L/100", symbol: "leaf.fill") { FuelLogView(carID: car.id) }
+                            miniTile("Efficiency", car.averageKmPerKWh.map { Units.number(Volt.value($0), digits: 1) } ?? "-",
+                                     Volt.unit, symbol: "bolt.fill", electric: true) { FuelLogView(carID: car.id) }
+                            let life = Self.oilLeft(car)
+                            miniTile("Oil life", life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-", "", symbol: "drop.fill",
+                                     bar: life) { OilLifeView(car: car) }
                         }
-                        oilCard
                     default:
                         HStack(spacing: 12) {
                             gasEconomyCard
@@ -342,6 +347,47 @@ struct CarDetailView: View {
                 }
             }
             .card(padding: 14, radius: 22)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// A small tile for the three-across row (plug-in hybrids).
+    private func miniTile<Destination: View>(_ title: String, _ value: String, _ unit: String, symbol: String,
+                                             electric: Bool = false, bar: Double? = nil,
+                                             @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink { destination() } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(title).font(.rounded(11, .semibold)).foregroundStyle(electric ? .white.opacity(0.7) : .secondary).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Image(systemName: symbol).font(.rounded(12, .bold))
+                        .foregroundStyle(electric ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.brandDeep))
+                }
+                Text(value).font(.rounded(20, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(electric ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.primary))
+                if let bar {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.chip)
+                            Capsule().fill(bar < 0.15 ? Color.red : Color.brandDeep).frame(width: max(5, geo.size.width * bar))
+                        }
+                    }
+                    .frame(height: 6)
+                } else {
+                    Text(unit).font(.rounded(11, .semibold)).foregroundStyle(electric ? .white.opacity(0.7) : .secondary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .background {
+                if electric {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Volt.card)
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Volt.gradient.opacity(0.5), lineWidth: 1))
+                } else {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.card)
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

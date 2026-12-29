@@ -165,6 +165,7 @@ extension DemoData {
             entry.chargeSpot = spot
             entry.batteryFrom = from
             entry.batteryTo = to
+            entry.chargeMinutes = spot == "Fast" ? 28 : spot == "Public" ? 190 : Int((kWh / 9.6 * 60).rounded())
             entry.station = spot == "Fast" ? "Supercharger" : spot == "Public" ? "ChargePoint" : ""
             entry.needsSync = false
             context.insert(entry)
