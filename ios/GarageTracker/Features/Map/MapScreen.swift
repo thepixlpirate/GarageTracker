@@ -87,7 +87,7 @@ struct MapScreen: View {
                     // Street view (where there is one) rides just above their card.
                     VStack(alignment: .leading, spacing: 10) {
                         if let streetView {
-                            LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
+                            StreetViewThumb(scene: streetView)
                                 .frame(width: 108, height: 75)
                                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))

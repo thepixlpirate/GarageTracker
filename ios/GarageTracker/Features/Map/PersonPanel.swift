@@ -400,7 +400,7 @@ struct StopCard: View {
                 .frame(width: 75, height: 75)
                 .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else if let scene {
-            LookAroundPreview(initialScene: scene, allowsNavigation: false, badgePosition: .bottomTrailing)
+            StreetViewThumb(scene: scene, tapToOpen: false)
                 .frame(width: 85, height: 75)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .allowsHitTesting(false)
@@ -459,15 +459,27 @@ struct StopDetailSheet: View {
             .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 10) {
-            // Street view (where there is one), just above the card.
-            if let streetView {
-                LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
-                    .frame(width: 108, height: 75)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-                    .padding(.leading, 14)
+            // Street view (where there is one) on the left and the map type
+            // button on the right, just above the card.
+            HStack(alignment: .bottom) {
+                if let streetView {
+                    StreetViewThumb(scene: streetView)
+                        .frame(width: 108, height: 75)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
+                        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                }
+                Spacer()
+                Button { mapSettings = true } label: {
+                    Image(systemName: "square.3.layers.3d").font(.rounded(17, .semibold))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Map type and details")
             }
+            .padding(.horizontal, 14)
             VStack(alignment: .leading, spacing: 10) {
                 Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(23, .bold))
                 HStack(alignment: .center, spacing: 12) {
@@ -499,16 +511,6 @@ struct StopDetailSheet: View {
             .background(Color.hubBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
             .padding(10)
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            Button { mapSettings = true } label: {
-                Image(systemName: "square.3.layers.3d").font(.rounded(17, .semibold))
-                    .foregroundStyle(Color.brand)
-                    .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Map type and details")
-            .padding(13)
         }
         .sheet(isPresented: $mapSettings) {
             MapTypeSheet(center: stop.coordinate).presentationDetents([.medium, .large])
@@ -917,5 +919,43 @@ extension AppModel {
             .map { ($0, CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here)) }
             .filter { $0.1 <= Double(max($0.0.radiusM, 100)) }
             .min { $0.1 < $1.1 }?.0
+    }
+}
+
+
+/// A still street view picture with no badges on it. Tapping it opens the
+/// full street view (Apple shows its own credit there).
+struct StreetViewThumb: View {
+    let scene: MKLookAroundScene
+    var tapToOpen = true
+    @State private var image: UIImage?
+    @State private var open = false
+
+    var body: some View {
+        GeometryReader { geo in
+            Group {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Color.gray.opacity(0.25)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+            .task(id: geo.size) {
+                guard geo.size.width > 0 else { return }
+                let options = MKLookAroundSnapshotter.Options()
+                options.size = CGSize(width: geo.size.width * 2, height: geo.size.height * 2)
+                options.pointOfInterestFilter = .excludingAll
+                if let shot = try? await MKLookAroundSnapshotter(scene: scene, options: options).snapshot {
+                    image = shot.image
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if tapToOpen { open = true } }
+        .lookAroundViewer(isPresented: $open, initialScene: scene)
+        .accessibilityLabel("Street view")
+        .accessibilityAddTraits(tapToOpen ? .isButton : [])
     }
 }
