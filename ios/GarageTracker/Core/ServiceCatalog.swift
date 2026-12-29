@@ -308,6 +308,11 @@ struct Spend: Identifiable, Hashable {
     let diy: Bool
     /// The fill-up, service or document it came from.
     var recordID: UUID? = nil
+
+    /// The same spend, counted under another category.
+    func recategorized(_ category: Category) -> Spend {
+        Spend(id: id, date: date, amount: amount, category: category, carID: carID, title: title, diy: diy, recordID: recordID)
+    }
 }
 
 enum CostBook {

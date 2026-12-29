@@ -25,7 +25,17 @@ struct CostReportView: View {
         return DateInterval(start: start, end: min(end, Date()))
     }
 
-    private var spends: [Spend] { allSpends.filter { period.contains($0.date) } }
+    /// All vehicles with gas and electric ones mixed: one "Fuel/Charges" group.
+    private var mergeEnergy: Bool {
+        carID == nil && shown.contains(where: \.canCharge) && shown.contains(where: \.burnsFuel)
+    }
+    private var spends: [Spend] {
+        let list = allSpends.filter { period.contains($0.date) }
+        guard mergeEnergy else { return list }
+        return list.map { $0.category == .charging ? $0.recategorized(.fuel) : $0 }
+    }
+
+    private func label(_ kind: Spend.Category) -> String { kind == .fuel && mergeEnergy ? "Fuel/Charges" : kind.label }
     private var total: Double { spends.reduce(0) { $0 + $1.amount } }
     private var distanceKm: Double { shown.reduce(0) { $0 + CostBook.distanceKm($1, from: period.start, to: period.end) } }
     private var months: Double { max(1, period.duration / (30.44 * 86400)) }
@@ -209,12 +219,15 @@ struct CostReportView: View {
                     let list = byKind[kind] ?? []
                     let amount = list.reduce(0) { $0 + $1.amount }
                     NavigationLink {
-                        SpendListView(title: kind.label, spends: list, cars: shown)
+                        SpendListView(title: label(kind), spends: list, cars: shown)
                     } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 8) {
                             Image(systemName: kind.symbol).font(.rounded(13, .semibold))
-                            Text(kind.label).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            if kind == .fuel && mergeEnergy {
+                                Image(systemName: "bolt.fill").font(.rounded(12, .bold)).padding(.leading, -5)
+                            }
+                            Text(label(kind)).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                             Spacer(minLength: 4)
                             Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(12, .semibold))
                         }
@@ -224,7 +237,7 @@ struct CostReportView: View {
                         .background(kind.color)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(moneyShort(amount)).font(.rounded(20, .bold))
-                            Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : kind == .charging ? (list.count == 1 ? "charge" : "charges") : (list.count == 1 ? "record" : "records"))")
+                            Text("\(list.count) \(kind == .fuel && mergeEnergy ? (list.count == 1 ? "fill-up or charge" : "fill-ups and charges") : kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : kind == .charging ? (list.count == 1 ? "charge" : "charges") : (list.count == 1 ? "record" : "records"))")
                                 .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                         .padding(14)
@@ -489,11 +502,14 @@ struct SpendListView: View {
     }
 
     private func row(_ spend: Spend) -> some View {
-        HStack(spacing: 12) {
-            GTIcon(name: "spend-\(spend.category.rawValue)", symbol: spend.category.symbol, size: 17)
-                .foregroundStyle(spend.category == .charging ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(spend.category.color))
+        let isCharge = spend.category == .charging
+            || cars.first { $0.id == spend.carID }?.fuelings?.contains { $0.id == spend.recordID && $0.isCharge } == true
+        let kind: Spend.Category = isCharge ? .charging : spend.category
+        return HStack(spacing: 12) {
+            GTIcon(name: isCharge ? "spend-charging-none" : "spend-\(kind.rawValue)", symbol: kind.symbol, size: 17)
+                .foregroundStyle(isCharge ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(kind.color))
                 .frame(width: 33, height: 33)
-                .background(spend.category.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(isCharge ? AnyShapeStyle(Volt.navy) : AnyShapeStyle(kind.color.opacity(0.15)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(spend.title).font(.rounded(13, .bold)).lineLimit(1)
                 Text([spend.date.formatted(date: .abbreviated, time: .omitted), cars.first { $0.id == spend.carID }?.title ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
