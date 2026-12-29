@@ -187,10 +187,17 @@ struct ElectricLogSection: View {
             .chartForegroundStyleScale(domain: ["Home", "Public", "Fast", "Other"],
                                        range: [Volt.cyan, Volt.blue, Color(red: 0.55, green: 0.45, blue: 1.0), Color.white.opacity(0.4)])
             .chartLegend(chart == "energy" ? .visible : .hidden)
+            // A few short dates, spaced out so none get cut off.
             .chartXAxis {
-                AxisMarks { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                     AxisGridLine().foregroundStyle(.white.opacity(0.08))
-                    AxisValueLabel().foregroundStyle(.white.opacity(0.6))
+                    if chart == "energy" {
+                        AxisValueLabel(format: .dateTime.month(.abbreviated), collisionResolution: .greedy)
+                            .foregroundStyle(.white.opacity(0.6))
+                    } else {
+                        AxisValueLabel(format: .dateTime.month(.abbreviated).day(), collisionResolution: .greedy)
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
                 }
             }
             .chartYAxis {
@@ -1126,7 +1133,6 @@ struct ChargeDetailView: View {
 struct ChargeSpeedChart: View {
     let charges: [FuelEntry]
     @State private var picked: Int?
-    @State private var glow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Oldest first, so the newest charge sits on the right.
@@ -1143,7 +1149,7 @@ struct ChargeSpeedChart: View {
     /// About four dates under the chart: the first, the newest and a couple
     /// between, so they don't run into each other.
     private func showsLabel(_ i: Int, count: Int) -> Bool {
-        if count <= 4 || i == count - 1 || i == 0 { return true }
+        if count <= 3 || i == count - 1 || i == 0 { return true }
         let step = max(2, Int((Double(count) / 3).rounded()))
         return i % step == 0 && count - 1 - i >= step / 2 + 1
     }
@@ -1213,10 +1219,11 @@ struct ChargeSpeedChart: View {
                 .chartXScale(domain: -0.6...(Double(newest) + 0.6))
                 .chartYScale(domain: 0...top)
                 .chartXAxis {
-                    AxisMarks(values: Array(list.indices)) { value in
-                        if let i = value.as(Int.self), list.indices.contains(i),
-                           showsLabel(i, count: list.count) {
-                            AxisValueLabel {
+                    // Only the dates that show, so each has room and none get cut off.
+                    AxisMarks(values: list.indices.filter { showsLabel($0, count: list.count) }) { value in
+                        if let i = value.as(Int.self), list.indices.contains(i) {
+                            // The first and last dates line up with the edges so they fit.
+                            AxisValueLabel(anchor: i == list.count - 1 && list.count > 1 ? .topTrailing : i == 0 && list.count > 1 ? .topLeading : .top) {
                                 Text(list[i].date.formatted(.dateTime.month(.abbreviated).day()))
                             }
                             .foregroundStyle(.white.opacity(0.6))
@@ -1234,16 +1241,6 @@ struct ChargeSpeedChart: View {
                     GeometryReader { geo in
                         if let plot = proxy.plotFrame {
                             let frame = geo[plot]
-                            // A soft pulse on top of the newest charge.
-                            if let kW = list[newest].averageKW,
-                               let x = proxy.position(forX: newest), let y = proxy.position(forY: kW) {
-                                Circle().fill(Volt.cyan.opacity(0.45))
-                                    .frame(width: 22, height: 22).blur(radius: 6)
-                                    .scaleEffect(glow ? 1.3 : 0.7)
-                                    .overlay(Circle().fill(.white).frame(width: 7, height: 7))
-                                    .position(x: frame.minX + x, y: frame.minY + y)
-                                    .allowsHitTesting(false)
-                            }
                             Rectangle().fill(.clear).contentShape(Rectangle())
                                 .frame(width: frame.width, height: frame.height)
                                 .position(x: frame.midX, y: frame.midY)
@@ -1255,10 +1252,6 @@ struct ChargeSpeedChart: View {
                         }
                     }
                 }
-            }
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { glow = true }
             }
         }
     }
