@@ -152,7 +152,7 @@ struct ElectricLogSection: View {
             headline
             if chart == "speed" {
                 ChargeSpeedChart(charges: charges.filter { $0.averageKW != nil && $0.batteryFrom != nil })
-                    .frame(height: 170)
+                    .frame(height: 190)
             } else {
             Chart {
                 switch chart {
@@ -224,7 +224,7 @@ struct ElectricLogSection: View {
                 line("Charging speed", "-", "kW", "Add how long a charge took to see its speed")
             } else {
                 line("Fastest charge", Units.number(speeds.max()!, digits: 0), "kW",
-                     "Average \(Units.number(speeds.reduce(0, +) / Double(speeds.count), digits: 1)) kW · by battery %")
+                     "Average \(Units.number(speeds.reduce(0, +) / Double(speeds.count), digits: 1)) kW · one bar per charge")
             }
         case "energy":
             let total = charges.reduce(0) { $0 + $1.kWh }
@@ -1121,68 +1121,132 @@ struct ChargeDetailView: View {
 
 // MARK: - Charging speed
 
-/// Each charge as a glowing line across the battery % it covered, at its
-/// average speed in kW. A light travels along the latest one.
+/// One bar per charge, oldest to newest, showing how fast it charged.
+/// A dashed line marks the average, and tapping a bar tells you about it.
 struct ChargeSpeedChart: View {
     let charges: [FuelEntry]
+    @State private var picked: Int?
+    @State private var glow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var top: Double { max(12, (charges.compactMap(\.averageKW).max() ?? 10) * 1.2) }
+    /// Oldest first, so the newest charge sits on the right.
+    private var ordered: [FuelEntry] { charges.sorted { $0.date < $1.date } }
+    private var average: Double {
+        let kW = charges.compactMap(\.averageKW)
+        return kW.isEmpty ? 0 : kW.reduce(0, +) / Double(kW.count)
+    }
+    private var top: Double { max(12, (charges.compactMap(\.averageKW).max() ?? 10) * 1.15) }
+
+    private func color(_ spot: String) -> Color {
+        switch spot {
+        case "Fast": return Volt.cyan
+        case "Public": return Volt.blue
+        default: return Color(red: 0.36, green: 0.55, blue: 1.0)
+        }
+    }
 
     var body: some View {
         if charges.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 30)).foregroundStyle(Volt.gradient)
-                Text("Add how long a charge took, and its speed shows here by battery %.")
+                Text("Add how long a charge took, and its speed shows here.")
                     .font(.rounded(12)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Chart {
-                ForEach(charges) { c in
-                    let kW = c.averageKW ?? 0
-                    let from = Double(c.batteryFrom ?? 0), to = Double(c.batteryTo ?? 100)
-                    LineMark(x: .value("Battery", from), y: .value("kW", kW), series: .value("Charge", c.id.uuidString))
-                        .foregroundStyle(Volt.gradient)
-                        .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
-                    LineMark(x: .value("Battery", to), y: .value("kW", kW), series: .value("Charge", c.id.uuidString))
-                        .foregroundStyle(Volt.gradient)
-                        .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
-                }
-            }
-            .chartXScale(domain: 0...100)
-            .chartYScale(domain: 0...top)
-            .chartXAxis {
-                AxisMarks(values: [0, 20, 40, 60, 80, 100]) { value in
-                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
-                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }.foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .chartYAxis {
-                AxisMarks { value in
-                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
-                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0) kW") }.foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .shadow(color: Volt.cyan.opacity(0.6), radius: 8)
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    if let latest = charges.first, let kW = latest.averageKW, let plot = proxy.plotFrame {
-                        let frame = geo[plot]
-                        let from = Double(latest.batteryFrom ?? 0), to = Double(latest.batteryTo ?? 100)
-                        TimelineView(.animation(paused: reduceMotion)) { context in
-                            let t = reduceMotion ? 1 : (context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4)) / 2.4
-                            if let x = proxy.position(forX: from + (to - from) * t), let y = proxy.position(forY: kW) {
-                                ZStack {
-                                    Circle().fill(Volt.cyan.opacity(0.35)).frame(width: 26, height: 26).blur(radius: 6)
-                                    Circle().fill(.white).frame(width: 10, height: 10)
-                                        .shadow(color: Volt.cyan, radius: 6)
+            let list = ordered
+            let newest = list.count - 1
+            VStack(alignment: .leading, spacing: 8) {
+                // What the tapped bar is, or a short legend.
+                Group {
+                    if let picked, list.indices.contains(picked) {
+                        let c = list[picked]
+                        HStack(spacing: 6) {
+                            Image(systemName: Volt.symbol(for: c.chargeSpot)).foregroundStyle(color(c.chargeSpot))
+                            Text("\(c.date.formatted(.dateTime.month(.abbreviated).day())) · \(c.chargeSpot.isEmpty ? "Charge" : c.chargeSpot) · \(Units.number(c.averageKW ?? 0, digits: (c.averageKW ?? 0) < 20 ? 1 : 0)) kW · \(c.batteryFrom ?? 0)% to \(c.batteryTo ?? 100)%")
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                    } else {
+                        HStack(spacing: 12) {
+                            ForEach(["Home", "Public", "Fast"], id: \.self) { spot in
+                                HStack(spacing: 4) {
+                                    Circle().fill(color(spot)).frame(width: 7, height: 7)
+                                    Text(spot)
                                 }
-                                .position(x: frame.minX + x, y: frame.minY + y)
                             }
+                            Spacer()
+                            Text("Tap a bar")
                         }
                     }
                 }
+                .font(.rounded(11, .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(height: 16)
+
+                Chart {
+                    ForEach(Array(list.enumerated()), id: \.offset) { index, c in
+                        BarMark(x: .value("Charge", index), y: .value("kW", c.averageKW ?? 0), width: .ratio(0.6))
+                            .foregroundStyle(color(c.chargeSpot).gradient)
+                            .cornerRadius(5)
+                            .opacity(picked == nil || picked == index ? 1 : 0.35)
+                    }
+                    RuleMark(y: .value("Average", average))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .annotation(position: .top, alignment: .leading) {
+                            Text("Average \(Units.number(average, digits: 1)) kW")
+                                .font(.rounded(10, .bold)).foregroundStyle(.white.opacity(0.85))
+                        }
+                }
+                .chartXScale(domain: -0.6...(Double(newest) + 0.6))
+                .chartYScale(domain: 0...top)
+                .chartXAxis {
+                    AxisMarks(values: Array(list.indices)) { value in
+                        if let i = value.as(Int.self), list.indices.contains(i),
+                           list.count <= 8 || i % max(1, list.count / 6) == 0 || i == newest {
+                            AxisValueLabel {
+                                Text(list[i].date.formatted(.dateTime.month(.abbreviated).day()))
+                            }
+                            .foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { value in
+                        AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                        AxisValueLabel { Text("\(value.as(Int.self) ?? 0) kW") }.foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+                .shadow(color: Volt.cyan.opacity(0.5), radius: 6)
+                .chartOverlay { proxy in
+                    GeometryReader { geo in
+                        if let plot = proxy.plotFrame {
+                            let frame = geo[plot]
+                            // A soft pulse on top of the newest charge.
+                            if let kW = list[newest].averageKW,
+                               let x = proxy.position(forX: newest), let y = proxy.position(forY: kW) {
+                                Circle().fill(Volt.cyan.opacity(0.45))
+                                    .frame(width: 22, height: 22).blur(radius: 6)
+                                    .scaleEffect(glow ? 1.3 : 0.7)
+                                    .overlay(Circle().fill(.white).frame(width: 7, height: 7))
+                                    .position(x: frame.minX + x, y: frame.minY + y)
+                                    .allowsHitTesting(false)
+                            }
+                            Rectangle().fill(.clear).contentShape(Rectangle())
+                                .frame(width: frame.width, height: frame.height)
+                                .position(x: frame.midX, y: frame.midY)
+                                .onTapGesture { location in
+                                    guard let raw: Double = proxy.value(atX: location.x) else { return }
+                                    let i = min(newest, max(0, Int(raw.rounded())))
+                                    withAnimation(.snappy) { picked = picked == i ? nil : i }
+                                }
+                        }
+                    }
+                }
+            }
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { glow = true }
             }
         }
     }
