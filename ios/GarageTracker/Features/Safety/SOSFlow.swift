@@ -427,26 +427,30 @@ struct SlideToCancel: View {
     }
 }
 
-/// The countdown dial: a glowing ring of ticks that empties as time runs out.
+/// The countdown dial: a glowing ring with one section per second that empties as time runs out.
 struct SOSDial: View {
     let left: Int
     let total: Int
 
     var body: some View {
-        let ticks = 60
-        let lit = Int((Double(left) / Double(total) * Double(ticks)).rounded())
+        let sections = max(total, 1)
         ZStack {
             Circle().fill(RadialGradient(colors: [Color(red: 0.45, green: 0.04, blue: 0.04), Color(red: 0.15, green: 0.01, blue: 0.01)], center: .center, startRadius: 10, endRadius: 140))
             Circle().stroke(Color(red: 1, green: 0.3, blue: 0.28), lineWidth: 3)
                 .shadow(color: .red, radius: 12)
-            ForEach(0..<ticks, id: \.self) { i in
-                Capsule()
-                    .fill(i < lit ? Color(red: 1, green: 0.42, blue: 0.4) : Color.red.opacity(0.18))
-                    .frame(width: 4, height: 18)
-                    .offset(y: -112)
-                    .rotationEffect(.degrees(Double(i) / Double(ticks) * 360))
+            // One section for each second; a section goes dark as each second passes.
+            ForEach(0..<sections, id: \.self) { i in
+                let start = Double(i) / Double(sections)
+                let gap = 0.012
+                Circle()
+                    .trim(from: start + gap, to: start + 1 / Double(sections) - gap)
+                    .stroke(i < left ? Color(red: 1, green: 0.42, blue: 0.4) : Color.red.opacity(0.18),
+                            style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 224, height: 224)
+                    .shadow(color: i < left ? .red.opacity(0.7) : .clear, radius: 6)
             }
-            .animation(.easeInOut(duration: 0.6), value: lit)
+            .animation(.easeInOut(duration: 0.5), value: left)
             VStack(spacing: 0) {
                 Text("\(left)")
                     .font(.rounded(110, .heavy))
