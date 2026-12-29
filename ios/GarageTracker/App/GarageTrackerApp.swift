@@ -7,7 +7,7 @@ import SwiftUI
 struct GarageTrackerApp: App {
     @State private var app = AppModel()
     /// "system", "light" or "dark" (Settings > Appearance).
-    @AppStorage("appearance") private var appearance = "light"
+    @AppStorage("appearance") private var appearance = "system"
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {

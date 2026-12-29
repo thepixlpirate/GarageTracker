@@ -1087,7 +1087,7 @@ struct Triangle: Shape {
 /// Whether the app itself is showing dark (its own setting, or the iPhone's).
 enum AppLook {
     @MainActor static var isDark: Bool {
-        switch UserDefaults.standard.string(forKey: "appearance") ?? "light" {
+        switch UserDefaults.standard.string(forKey: "appearance") ?? "system" {
         case "dark": return true
         case "light": return false
         default: return UIScreen.main.traitCollection.userInterfaceStyle == .dark

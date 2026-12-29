@@ -515,7 +515,7 @@ struct DrivingSettingsView: View {
 // MARK: - Map and appearance
 
 struct MapAppearanceView: View {
-    @AppStorage("appearance") private var appearance = "light"
+    @AppStorage("appearance") private var appearance = "system"
     @AppStorage(MapDayNight.modeKey) private var mapMode = "sun"
     @AppStorage(MapDayNight.lightFromKey) private var lightFrom = 7 * 60
     @AppStorage(MapDayNight.darkFromKey) private var darkFrom = 19 * 60
@@ -540,7 +540,7 @@ struct MapAppearanceView: View {
             }
             Section {
                 Picker("App", selection: $appearance) {
-                    Text("Match iPhone").tag("system")
+                    Text("Match Phone").tag("system")
                     Text("Light").tag("light")
                     Text("Dark").tag("dark")
                 }
