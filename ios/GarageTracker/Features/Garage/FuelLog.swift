@@ -35,8 +35,10 @@ struct FuelLogView: View {
     private var shown: [Car] { carID.flatMap { id in cars.filter { $0.id == id } } ?? cars }
     private var hasGas: Bool { shown.contains(where: \.burnsFuel) }
     private var hasElectric: Bool { shown.contains(where: \.canCharge) }
+    /// Plug-in hybrids only: gas and charging together on one page.
+    private var combined: Bool { hasGas && hasElectric && shown.allSatisfy { $0.drive == .plugin } }
     private var side: String { energy.isEmpty ? (hasGas ? "gas" : "electric") : energy }
-    private var electric: Bool { side == "electric" && hasElectric }
+    private var electric: Bool { !combined && side == "electric" && hasElectric }
 
     /// Fill-ups and charges from the last couple of months with no mileage yet.
     private var missingMileage: [FuelEntry] {
@@ -49,8 +51,8 @@ struct FuelLogView: View {
 
     private var entries: [FuelEntry] {
         shown.flatMap { $0.fuelings ?? [] }
-            .filter { $0.isOdometerOnly || (electric ? $0.isCharge : $0.isFuel) }
-            .filter { electric || $0.isOdometerOnly || filter == "all" || (filter == "full") == $0.fullTank }
+            .filter { $0.isOdometerOnly || (combined ? !$0.isOdometerOnly : electric ? $0.isCharge : $0.isFuel) }
+            .filter { electric || !$0.isFuel || filter == "all" || (filter == "full") == $0.fullTank }
             .filter { search.isEmpty || [$0.station, $0.notes, $0.grade, $0.car?.title ?? ""].joined(separator: " ").localizedCaseInsensitiveContains(search) }
             .sorted { $0.date > $1.date }
     }
@@ -62,8 +64,15 @@ struct FuelLogView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if cars.count > 1 { carPicker }
                 MissingMileageBanner(entries: missingMileage) { editing = $0 }
-                if hasGas && hasElectric { sidePicker }
-                if electric {
+                if hasGas && hasElectric && !combined { sidePicker }
+                if combined {
+                    plugInSummary
+                    sectionTitle("Gas", "fuelpump.fill")
+                    chartCard
+                    statsRow
+                    sectionTitle("Charging", "bolt.fill")
+                    ElectricLogSection(cars: shown, since: since)
+                } else if electric {
                     rangeMenu.frame(maxWidth: .infinity, alignment: .trailing)
                     ElectricLogSection(cars: shown.filter(\.canCharge), since: since)
                 } else {
@@ -78,7 +87,7 @@ struct FuelLogView: View {
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 if !electric {
                     Picker("Show", selection: $filter) {
-                        Text("All fill-ups").tag("all")
+                        Text(combined ? "Everything" : "All fill-ups").tag("all")
                         Text("Full tank").tag("full")
                         Text("Partial").tag("partial")
                     }
@@ -86,7 +95,8 @@ struct FuelLogView: View {
                 }
 
                 if entries.isEmpty {
-                    Text(electric ? "No charges yet. Tap + after you charge." : "No fill-ups yet. Tap + after you get gas.")
+                    Text(combined ? "Nothing yet. Tap + after you fill up or charge."
+                         : electric ? "No charges yet. Tap + after you charge." : "No fill-ups yet. Tap + after you get gas.")
                         .font(.rounded(12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
@@ -156,7 +166,54 @@ struct FuelLogView: View {
         }
     }
 
-    /// Gas or electric, for plug-in hybrids and mixed garages.
+    private func sectionTitle(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.rounded(17, .bold))
+            .foregroundStyle(symbol == "bolt.fill" ? AnyShapeStyle(Volt.gradient) : AnyShapeStyle(Color.primary))
+            .padding(.top, 6)
+    }
+
+    /// A plug-in hybrid's gas and charging side by side: what each cost, and
+    /// how much of the energy bill went to electric.
+    private var plugInSummary: some View {
+        let fuelCost = inRange.compactMap(\.totalCost).reduce(0, +)
+        let charges = shown.flatMap(\.sortedCharges).filter { $0.date >= since }
+        let chargeCost = charges.compactMap(\.totalCost).reduce(0, +)
+        let total = fuelCost + chargeCost
+        let km = shown.reduce(0) { $0 + CostBook.distanceKm($1, from: since, to: Date()) }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Gas + electric").font(.rounded(13, .bold)).foregroundStyle(.secondary)
+                Spacer()
+                rangeMenu
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(Units.money(total)).font(.rounded(28, .bold))
+                if km > 0 && total > 0 {
+                    Text("\(Units.money(total / Units.displayDistance(km: km)))/\(Units.distanceUnit)").font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+                }
+            }
+            GeometryReader { geo in
+                HStack(spacing: 3) {
+                    Capsule().fill(Color.brand)
+                        .frame(width: total > 0 ? max(6, geo.size.width * fuelCost / total) : geo.size.width / 2)
+                    Capsule().fill(Volt.gradient)
+                        .shadow(color: Volt.cyan.opacity(0.6), radius: 5)
+                }
+            }
+            .frame(height: 10)
+            HStack {
+                Label("Gas \(Units.money(fuelCost))", systemImage: "fuelpump.fill").foregroundStyle(Color.brand)
+                Spacer()
+                Label("Charging \(Units.money(chargeCost))", systemImage: "bolt.fill").foregroundStyle(Volt.blue)
+            }
+            .font(.rounded(12, .bold))
+            Text("\(inRange.count) fill-ups · \(charges.count) charges").font(.rounded(11)).foregroundStyle(.secondary)
+        }
+        .card()
+    }
+
+    /// Gas or electric, for mixed garages.
     private var sidePicker: some View {
         HStack(spacing: 0) {
             ForEach([("gas", "Gas", "fuelpump.fill"), ("electric", "Electric", "bolt.fill")], id: \.0) { key, title, symbol in

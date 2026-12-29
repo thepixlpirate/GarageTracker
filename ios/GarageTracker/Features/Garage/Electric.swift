@@ -1,7 +1,9 @@
 import Charts
+import PhotosUI
 import SwiftData
 import SwiftUI
 import UserNotifications
+import Vision
 
 // Electric and plug-in hybrid vehicles: charging sessions, efficiency in
 // mi/kWh and an "electric" look (glowing cyan on deep navy, lightning bolts)
@@ -321,6 +323,7 @@ struct ChargeCard: View {
                     InfoChip(text: "Add mileage", symbol: "exclamationmark.circle.fill", onDark: true)
                 }
                 if let price = entry.pricePerKWh { InfoChip(text: "\(Units.money(price))/kWh", onDark: true) }
+                if entry.receipt != nil { InfoChip(text: "Receipt", symbol: "doc.text.fill", onDark: true) }
                 Spacer(minLength: 0)
             }
         }
@@ -352,6 +355,10 @@ struct ChargeEditView: View {
     @State private var from = 20.0
     @State private var to = 80.0
     @State private var confirmDelete = false
+    @State private var receipt: Data?
+    @State private var scanning = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var readNote: String?
 
     private var energy: Double? {
         if let k = parseNumber(kWh), k > 0 { return k }
@@ -448,6 +455,36 @@ struct ChargeEditView: View {
                     }
                     .formCard()
 
+                    // The receipt: a screenshot from the charging app, or a scan.
+                    VStack(alignment: .leading, spacing: 10) {
+                        FormLabel("Receipt")
+                        if let receipt, let image = UIImage(data: receipt) {
+                            HStack(spacing: 12) {
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 49, height: 66)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if let readNote { Text(readNote).font(.rounded(12)).foregroundStyle(.secondary) }
+                                    Button("Remove", role: .destructive) { self.receipt = nil; readNote = nil }.font(.rounded(15, .semibold))
+                                }
+                                Spacer()
+                            }
+                        } else {
+                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                                receiptRow("photo.on.rectangle", "Add a screenshot or photo", "From the charging app or an email")
+                            }
+                            .buttonStyle(.plain)
+                            if ReceiptScannerView.isAvailable {
+                                Button { scanning = true } label: {
+                                    receiptRow("doc.viewfinder", "Scan a paper receipt", "Or the charger's screen")
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Text("The kWh and total are filled in from it. Home charging has no receipt; it's on your electric bill.")
+                                .font(.rounded(12)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .formCard()
+
                     VStack(alignment: .leading, spacing: 10) {
                         FormLabel("Charger and notes")
                         HStack(spacing: 10) {
@@ -477,6 +514,20 @@ struct ChargeEditView: View {
             .onAppear(perform: load)
             .onChange(of: total) { _, _ in fillPrice() }
             .onChange(of: kWh) { _, _ in fillPrice() }
+            .onChange(of: pickedPhoto) { _, item in
+                Task {
+                    guard let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+                    receipt = ReceiptScannerView.shrink(image)
+                    apply(ChargeReceipt.read(await ChargeReceipt.lines(in: image)))
+                }
+            }
+            .sheet(isPresented: $scanning) {
+                ReceiptScannerView(onText: { lines in
+                    scanning = false
+                    if !lines.isEmpty { apply(ChargeReceipt.read(lines)) }
+                }, onImage: { receipt = $0 })
+                .ignoresSafeArea()
+            }
             .confirmationDialog("Delete this charge?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     if let entry {
@@ -488,6 +539,32 @@ struct ChargeEditView: View {
                 }
             }
         }
+    }
+
+    private func receiptRow(_ symbol: String, _ title: String, _ note: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.rounded(18)).foregroundStyle(Volt.blue).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.rounded(15, .semibold))
+                Text(note).font(.rounded(12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.rounded(12, .semibold)).foregroundStyle(.tertiary)
+        }
+        .foregroundStyle(.primary)
+        .formBox()
+    }
+
+    private func apply(_ found: ChargeReceipt.Found) {
+        var parts: [String] = []
+        if let k = found.kWh { kWh = numberText(k, digits: 2); parts.append("kWh") }
+        if let p = found.perKWh { perKWh = numberText(p, digits: 2); autoPrice = false; parts.append("price") }
+        if let t = found.total { total = numberText(t, digits: 2); parts.append("total") }
+        if let name = found.network, station.isEmpty {
+            station = name
+            if spot == "Home" { spot = name.contains("Super") || name.contains("Electrify") || name.contains("EVgo") ? "Fast" : "Public" }
+        }
+        readNote = parts.isEmpty ? "Couldn't read the numbers. Type them in." : "Read the " + parts.joined(separator: ", ") + ". Check them."
     }
 
     private func slider(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
@@ -516,6 +593,7 @@ struct ChargeEditView: View {
         spot = entry.chargeSpot.isEmpty ? "Home" : entry.chargeSpot
         station = entry.station
         notes = entry.notes
+        receipt = entry.receipt
         trackBattery = entry.batteryFrom != nil
         from = Double(entry.batteryFrom ?? 20)
         to = Double(entry.batteryTo ?? 80)
@@ -539,6 +617,7 @@ struct ChargeEditView: View {
         target.chargeSpot = spot
         target.station = station.trimmingCharacters(in: .whitespaces)
         target.notes = notes
+        target.receipt = receipt
         target.batteryFrom = trackBattery ? Int(from) : nil
         target.batteryTo = trackBattery ? Int(to) : nil
         target.fullTank = trackBattery ? to >= 95 : true
@@ -552,6 +631,66 @@ struct ChargeEditView: View {
 
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Reads kWh, price per kWh, total and the network from a charging receipt.
+enum ChargeReceipt {
+    struct Found {
+        var kWh: Double?
+        var perKWh: Double?
+        var total: Double?
+        var network: String?
+    }
+
+    /// The text in a screenshot or photo.
+    static func lines(in image: UIImage) async -> [String] {
+        guard let cg = image.cgImage else { return [] }
+        return await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = false
+                try? VNImageRequestHandler(cgImage: cg).perform([request])
+                done.resume(returning: (request.results ?? []).compactMap { $0.topCandidates(1).first?.string })
+            }
+        }
+    }
+
+    static func read(_ lines: [String]) -> Found {
+        var found = Found()
+        let upper = lines.map { $0.uppercased() }
+        func number(_ pattern: String, in text: String) -> Double? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text) else { return nil }
+            return Double(text[range].replacingOccurrences(of: ",", with: ""))
+        }
+        for (i, line) in upper.enumerated() {
+            let next = i + 1 < upper.count ? upper[i + 1] : ""
+            if found.perKWh == nil {
+                // "$0.48/KWH", "0.43 PER KWH"
+                found.perKWh = number(#"\$?\s*(\d+\.\d{2,3})\s*(/|PER)\s*KWH"#, in: line)
+            }
+            if found.kWh == nil {
+                // "52.341 KWH", "ENERGY 52.3 KWH", "KWH DELIVERED 52.3"
+                found.kWh = number(#"(\d+(?:\.\d+)?)\s*KWH(?!\s*/)"#, in: line)
+                    ?? (line.contains("KWH") || line.contains("ENERGY") ? number(#"(\d+\.\d+)"#, in: line + " " + next) : nil)
+                if let k = found.kWh, let p = found.perKWh, abs(k - p) < 0.001 { found.kWh = nil }
+            }
+            if found.total == nil, line.range(of: #"(TOTAL|AMOUNT|CHARGED|PAID|SESSION COST)"#, options: .regularExpression) != nil,
+               !line.contains("KWH") {
+                found.total = number(#"\$\s*(\d+\.\d{2})"#, in: line + " " + next) ?? number(#"(\d+\.\d{2})"#, in: line + " " + next)
+            }
+        }
+        let networks = ["TESLA": "Tesla Supercharger", "SUPERCHARGER": "Tesla Supercharger", "ELECTRIFY AMERICA": "Electrify America",
+                        "CHARGEPOINT": "ChargePoint", "EVGO": "EVgo", "BLINK": "Blink", "SHELL RECHARGE": "Shell Recharge",
+                        "IONNA": "IONNA", "RIVIAN": "Rivian Adventure Network", "FLO": "FLO", "MERCEDES": "Mercedes-Benz Charging"]
+        let text = upper.joined(separator: " ")
+        found.network = networks.first { text.contains($0.key) }?.value
+        if found.total == nil, let k = found.kWh, let p = found.perKWh { found.total = (k * p * 100).rounded() / 100 }
+        if found.kWh == nil, let t = found.total, let p = found.perKWh, p > 0 { found.kWh = (t / p * 100).rounded() / 100 }
+        return found
+    }
 }
 
 // MARK: - Mileage only
