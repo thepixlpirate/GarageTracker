@@ -47,17 +47,33 @@ enum MapAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// Makes a map light or dark as picked in Map settings.
+/// Makes a map light or dark as picked in Map settings. "Match Phone" uses
+/// the iPhone's own setting, even when the app is set to light or dark.
 struct MapAppearanceModifier: ViewModifier {
     @AppStorage(MapAppearance.key) private var raw = MapAppearance.phone.rawValue
-    @Environment(\.colorScheme) private var scheme
+    @State private var phoneDark = MapAppearanceModifier.isPhoneDark
+
+    /// The iPhone's setting (the screen isn't affected by the app's own choice).
+    static var isPhoneDark: Bool { UIScreen.main.traitCollection.userInterfaceStyle == .dark }
 
     func body(content: Content) -> some View {
+        let scheme: ColorScheme
         switch MapAppearance(rawValue: raw) ?? .phone {
-        case .phone: content
-        case .light: content.environment(\.colorScheme, .light)
-        case .dark: content.environment(\.colorScheme, .dark)
+        case .phone: scheme = phoneDark ? .dark : .light
+        case .light: scheme = .light
+        case .dark: scheme = .dark
         }
+        return content
+            .environment(\.colorScheme, scheme)
+            .onAppear { phoneDark = Self.isPhoneDark }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                phoneDark = Self.isPhoneDark
+            }
+            .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+                // Catches the phone switching light/dark (like at sunset) while open.
+                let now = Self.isPhoneDark
+                if now != phoneDark { phoneDark = now }
+            }
     }
 }
 

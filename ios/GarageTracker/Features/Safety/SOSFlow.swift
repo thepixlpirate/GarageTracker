@@ -33,10 +33,8 @@ struct SOSFlowView: View {
     @State private var pickingContact = false
 
     private var safety: SafetyCenter { app.safety }
-    /// Light or dark, as set on the phone itself.
-    static var phoneScheme: ColorScheme {
-        UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
-    }
+    /// Light or dark, as the app is set (Settings › Appearance).
+    static var phoneScheme: ColorScheme { AppLook.isDark ? .dark : .light }
 
     private var family: [Driver] { app.peopleOnMap.map(\.driver).filter { $0.userId != app.profile?.userId } }
     private var reach: Int { (app.hasFamily ? family.count : 0) + safety.contacts.count }
