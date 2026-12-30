@@ -787,32 +787,7 @@ struct CarDetailView: View {
                 Spacer(minLength: 0)
             }
             .card()
-        } else {
-            Button { sheet = .sharing } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: car.sharedWith.isEmpty ? "lock.fill" : "person.2.fill")
-                        .font(.rounded(16, .semibold)).foregroundStyle(car.sharedWith.isEmpty ? Color.brand : .white)
-                        .frame(width: 40, height: 40)
-                        .background(car.sharedWith.isEmpty ? Color.brand.opacity(0.14) : Color.brand, in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Who can see this").font(.rounded(15, .bold)).foregroundStyle(.primary)
-                        Text(sharingSummary).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .card()
         }
-    }
-
-    private var sharingSummary: String {
-        guard !car.sharedWith.isEmpty else { return "Only you" }
-        let names = VehicleSharingSheet.names(for: car, app: app)
-        if names.isEmpty { return "You and \(car.sharedWith.count) \(car.sharedWith.count == 1 ? "other person" : "others")" }
-        return "You and " + ListFormatter.localizedString(byJoining: names)
     }
 
     @ViewBuilder private var serverCard: some View {

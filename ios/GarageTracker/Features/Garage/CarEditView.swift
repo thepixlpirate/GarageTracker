@@ -234,6 +234,10 @@ struct CarEditView: View {
                                 Text("It shows up with them on the family map.").font(.rounded(13)).foregroundStyle(.secondary)
                             }
                             WhosePicker(userId: $personUserId, name: $personName, columns: 4)
+                            if let car, !car.isSharedWithMe {
+                                Divider().padding(.vertical, 4)
+                                VehicleViewersList(car: car)
+                            }
                         }
                     }
 
