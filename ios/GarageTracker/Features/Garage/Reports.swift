@@ -164,8 +164,9 @@ enum ReportPDF {
     static func make(car: Car, kind: ReportKind, options: ExportOptions) -> URL? {
         let facts = ReportFacts(car: car, options: options)
         var pages: [AnyView] = []
-        switch kind {
-        case .service:
+        // The service history pages (also put after the resale report, so the
+        // buyer can see the documented services it mentions).
+        func servicePages() {
             // First page holds the summary and about five jobs; later pages ten.
             let jobs = Array(facts.services.reversed())  // newest first
             var chunks: [[ServiceEntry]] = []
@@ -178,8 +179,13 @@ enum ReportPDF {
                                                        page: i + 1, pages: chunks.count)))
                 number += chunk.count
             }
+        }
+        switch kind {
+        case .service:
+            servicePages()
         case .resale:
             pages.append(AnyView(ResaleReportPage(facts: facts)))
+            if !facts.services.isEmpty { servicePages() }
         }
         if options.receipts {
             for entry in facts.services.reversed() {

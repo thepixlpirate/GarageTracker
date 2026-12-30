@@ -76,13 +76,7 @@ struct CostReportView: View {
         .navigationTitle("Cost Analysis")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.rounded)
-        .toolbar {
-            if let csv {
-                ShareLink(item: csv) { Image(systemName: "square.and.arrow.up") }
-                    .accessibilityLabel("Export a spreadsheet")
-            }
-        }
-        .task(id: "\(carID?.uuidString ?? "all")-\(year)-\(spends.count)") { csv = writeCSV() }
+
     }
 
     // MARK: Pieces
