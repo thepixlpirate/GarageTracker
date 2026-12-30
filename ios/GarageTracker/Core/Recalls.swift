@@ -48,6 +48,40 @@ struct Recall: Codable, Hashable, Identifiable {
         let base = component.isEmpty ? "Safety recall" : component
         return base.replacingOccurrences(of: ":", with: ": ").replacingOccurrences(of: "  ", with: " ")
     }
+
+    /// The part itself, in plain words: "Cooling unit and lines".
+    var part: String {
+        let pieces = component.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard let last = pieces.last else { return "Safety recall" }
+        return Self.sentence(last)
+    }
+
+    /// Where it is on the vehicle: "Power train · Automatic transmission".
+    var area: String? {
+        let pieces = component.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard pieces.count > 1 else { return nil }
+        return pieces.dropLast().map(Self.sentence).joined(separator: " · ")
+    }
+
+    /// An icon for the part of the vehicle.
+    var symbol: String {
+        let c = component.lowercased()
+        let table: [(String, String)] = [
+            ("air bag", "airbag"), ("seat belt", "carseat.right.fill"), ("brake", "exclamationmark.brakesignal"),
+            ("steering", "steeringwheel"), ("fuel", "fuelpump.fill"), ("electrical", "bolt.fill"),
+            ("power train", "gearshape.2.fill"), ("engine", "engine.combustion.fill"), ("tire", "circle.circle"),
+            ("wheel", "circle.circle"), ("light", "headlight.high.beam.fill"), ("suspension", "car.side.fill"),
+            ("label", "tag.fill"), ("structure", "car.fill"), ("latch", "door.left.hand.closed"), ("door", "door.left.hand.closed"),
+            ("visibility", "eye.fill"), ("wiper", "windshield.front.and.wiper"),
+        ]
+        return table.first { c.contains($0.0) }?.1 ?? "wrench.and.screwdriver.fill"
+    }
+
+    /// "AUTOMATIC TRANSMISSION" or "Cooling Unit And Lines" → "Automatic transmission".
+    private static func sentence(_ text: String) -> String {
+        let lower = text.lowercased()
+        return lower.prefix(1).uppercased() + lower.dropFirst()
+    }
 }
 
 /// What you've done about a recall, kept on this phone.

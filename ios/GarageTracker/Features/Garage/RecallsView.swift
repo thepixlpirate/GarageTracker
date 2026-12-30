@@ -23,9 +23,9 @@ struct RecallsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 statusCard
-                if !urgent.isEmpty { section("Urgent Attention", urgent) }
-                if !general.isEmpty { section(urgent.isEmpty ? "Open Recalls" : "General Recalls", general) }
-                if !completed.isEmpty { section("Completed", completed) }
+                if !urgent.isEmpty { section("Needs attention", urgent) }
+                if !general.isEmpty { section(urgent.isEmpty ? "Open recalls" : "Other open recalls", general) }
+                if !completed.isEmpty { section("Fixed", completed) }
                 if !notMine.isEmpty { section("Not for my vehicle", notMine) }
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "info.circle.fill").foregroundStyle(.secondary)
@@ -83,30 +83,38 @@ struct RecallsView: View {
     private var statusCard: some View {
         let count = openOnes.count
         let warm = count > 0
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "shield.lefthalf.filled").foregroundStyle(Color.navy)
-                Text("NHTSA Recall Status").font(.rounded(14)).foregroundStyle(warm ? Color(red: 0.55, green: 0.25, blue: 0.1) : .secondary)
-            }
-            Text(recallHeadline).font(.rounded(23, .bold))
-            if warm {
-                Label("Dealer repair is free under federal law.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.rounded(14, .medium)).foregroundStyle(.red)
+        let maker = car.make.isEmpty ? "the" : car.make.capitalized
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(warm ? Color.red.opacity(0.15) : Color.green.opacity(0.15))
+                    if warm {
+                        Text("\(count)").font(.rounded(26, .bold)).foregroundStyle(.red)
+                    } else {
+                        Image(systemName: "checkmark.shield.fill").font(.rounded(26, .bold)).foregroundStyle(.green)
+                    }
+                }
+                .frame(width: 62, height: 62)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(recallHeadline).font(.rounded(20, .bold))
+                    Text(warm ? "Repairs are free at any \(maker) dealer." : "Nothing needs fixing right now.")
+                        .font(.rounded(14)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
             }
             Button { Task { await check() } } label: {
                 HStack(spacing: 10) {
-                    if checking { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    if checking { ProgressView() } else { Image(systemName: "arrow.clockwise").font(.rounded(15, .bold)) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(car.vin.isEmpty ? "Check for recalls again" : "Check VIN for recalls again").font(.rounded(16, .medium))
+                        Text(car.vin.isEmpty ? "Check again" : "Check my VIN again").font(.rounded(15, .semibold))
                         Text(Recalls.lastChecked(car).map { "Last checked \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not checked yet")
-                            .font(.rounded(11)).foregroundStyle(.secondary)
+                            .font(.rounded(12)).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Color.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.primary.opacity(0.1), lineWidth: 1))
+                .foregroundStyle(Color.brand)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(checking || car.year == nil || car.make.isEmpty)
@@ -114,27 +122,24 @@ struct RecallsView: View {
                 Text("Add the year, make and model on the edit page to check for recalls.").font(.rounded(12)).foregroundStyle(.secondary)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: warm ? [Color(red: 1, green: 0.9, blue: 0.86), Color(red: 1, green: 0.95, blue: 0.92)] : [Color.brand.opacity(0.12), Color.brand.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(warm ? Color.red.opacity(0.3) : Color.brand.opacity(0.25), lineWidth: 1.5))
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(warm ? Color.red.opacity(0.35) : Color.primary.opacity(0.08), lineWidth: 1.5))
     }
 
     private var recallHeadline: String {
         let count = openOnes.count
         if Recalls.lastChecked(car) == nil { return "Not checked yet" }
         if count == 0 { return recalls.isEmpty ? "No recalls found" : "All recalls taken care of" }
-        return count == 1 ? "1 Potential Recall Identified" : "\(count) Potential Recalls Identified"
+        return count == 1 ? "1 open recall" : "\(count) open recalls"
     }
 
     // MARK: - Lists
 
     private func section(_ title: String, _ list: [Recall]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(title) (\(list.count))").font(.rounded(18, .semibold)).padding(.top, 4)
+            Text("\(title) · \(list.count)").font(.rounded(17, .bold)).padding(.top, 6)
             ForEach(list) { recall in
                 Button { open = recall } label: { row(recall) }.buttonStyle(.plain)
             }
@@ -143,39 +148,46 @@ struct RecallsView: View {
 
     private func row(_ recall: Recall) -> some View {
         let state = status(recall)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if state == .open && recall.urgent {
-                    RecallTag(text: recall.parkIt == true || recall.parkOutside == true ? "Urgent" : "Action Needed", symbol: "exclamationmark.triangle.fill", color: .red)
+        let tint: Color = state != .open ? .secondary : recall.urgent ? .red : .orange
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: recall.symbol)
+                .font(.rounded(18, .semibold))
+                .foregroundStyle(state == .open ? tint : .secondary)
+                .frame(width: 42, height: 42)
+                .background((state == .open ? tint : Color.primary).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(recall.part).font(.rounded(17, .bold)).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                if let area = recall.area {
+                    Text(area).font(.rounded(12, .medium)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                RecallTag(text: "Campaign \(recall.campaign)", color: .secondary)
-                Spacer(minLength: 4)
-                if let issued = recall.issued {
-                    Text("Issued: \(issued.formatted(.dateTime.month(.abbreviated).year()))").font(.rounded(12)).foregroundStyle(.secondary)
+                Text(recall.consequence?.isEmpty == false ? recall.consequence! : recall.summary)
+                    .font(.rounded(14)).foregroundStyle(.primary.opacity(0.75)).lineLimit(3).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    switch state {
+                    case .completed: RecallTag(text: "Fixed", symbol: "checkmark.circle.fill", color: .green)
+                    case .notMine: RecallTag(text: "Not for my VIN", symbol: "minus.circle.fill", color: .secondary)
+                    case .open:
+                        if recall.urgent {
+                            RecallTag(text: recall.parkIt == true || recall.parkOutside == true ? "Urgent: call the dealer" : "Call the dealer",
+                                      symbol: "exclamationmark.triangle.fill", color: .red)
+                        } else {
+                            RecallTag(text: "Open", symbol: "circle.fill", color: .orange)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    if let issued = recall.issued {
+                        Text(issued.formatted(.dateTime.year())).font(.rounded(12)).foregroundStyle(.secondary)
+                    }
                 }
+                .padding(.top, 2)
             }
-            Text(recall.title).font(.rounded(17, .semibold)).foregroundStyle(.primary).multilineTextAlignment(.leading)
-            Text(recall.consequence?.isEmpty == false ? recall.consequence! : recall.summary)
-                .font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-            HStack {
-                switch state {
-                case .completed: RecallTag(text: "Completed", symbol: "checkmark.circle.fill", color: .green)
-                case .notMine: RecallTag(text: "Not for my VIN", symbol: "minus.circle.fill", color: .secondary)
-                case .open:
-                    if recall.urgent { RecallTag(text: "Unresolved • Call Dealer", symbol: "circle.fill", color: .red) }
-                    else { RecallTag(text: "Open", symbol: "circle.fill", color: .orange) }
-                }
-                Spacer()
-                if state == .open {
-                    Text("Details").font(.rounded(14, .medium)).foregroundStyle(Color.brand)
-                    Image(systemName: "chevron.right").font(.rounded(12, .semibold)).foregroundStyle(Color.brand)
-                }
-            }
+            Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary).padding(.top, 12)
         }
-        .padding(12)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
-        .opacity(state == .open ? 1 : 0.75)
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
+        .opacity(state == .open ? 1 : 0.7)
     }
 }
 
@@ -224,8 +236,8 @@ struct RecallDetailSheet: View {
                             Text("Issued \(issued.formatted(.dateTime.month(.abbreviated).year()))").font(.rounded(12)).foregroundStyle(.secondary)
                         }
                     }
-                    Text(recall.title).font(.rounded(26, .bold))
-                    Text([car.make, car.year.map(String.init).map { "\($0) \(car.model)" }, recall.component.isEmpty ? nil : recall.component]
+                    Text(recall.part).font(.rounded(26, .bold))
+                    Text([car.make.capitalized, car.year.map(String.init).map { "\($0) \(car.model)" }, recall.area]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " • "))
                         .font(.rounded(14)).foregroundStyle(.secondary)
                     Text("Verified Recall • Free Dealer Fix").font(.rounded(12)).foregroundStyle(.secondary)
