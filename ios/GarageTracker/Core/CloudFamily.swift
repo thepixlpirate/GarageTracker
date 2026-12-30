@@ -552,6 +552,90 @@ final class CloudFamily {
         return failed.map(Self.describe)
     }
 
+    // MARK: - Server invites
+
+    /// A note asking someone in the group to also save a copy on the
+    /// inviter's server. The sign-in code is encrypted; only the group can read it.
+    struct ServerInviteNote: Identifiable, Equatable {
+        let id: String
+        let from: String
+        let server: String
+        let code: String
+        let expires: Date
+    }
+
+    /// Everyone else in your groups: (iCloud user, name), once each.
+    func otherMembers() -> [(user: String, name: String)] {
+        var seen: [String: String] = [:]
+        for group in groups {
+            for record in group.members {
+                guard let user = record["user"] as? String, user != me, seen[user] == nil else { continue }
+                seen[user] = record["name"] as? String ?? "Someone"
+            }
+        }
+        return seen.map { ($0.key, $0.value) }.sorted { $0.name < $1.name }
+    }
+
+    /// The invite already left for someone: its server account and whether
+    /// it's used or still fresh.
+    func serverInviteState(for user: String) -> (serverUserId: Int?, done: Bool, fresh: Bool)? {
+        for group in groups {
+            if let record = group.records["serverinvite-\(user)"] {
+                let expires = record["expires"] as? Date ?? .distantPast
+                return (record["serverUserId"] as? Int, record["done"] as? Bool ?? false, expires > Date())
+            }
+        }
+        return nil
+    }
+
+    /// Leave an invite for someone in every group they're in.
+    func postServerInvite(for user: String, server: String, code: String, serverUserId: Int, expires: Date) async {
+        let key = "serverinvite-\(user)"
+        for i in groups.indices where groups[i].members.contains(where: { ($0["user"] as? String) == user }) {
+            let record = groups[i].records[key] ?? CKRecord(recordType: "ServerInvite", recordID: .init(recordName: key, zoneID: groups[i].zoneID))
+            record["for"] = user
+            record["fromName"] = myName
+            record["serverUserId"] = serverUserId
+            record["expires"] = expires
+            record["done"] = false
+            record.encryptedValues["server"] = server
+            record.encryptedValues["code"] = code
+            if let result = try? await db(groups[i]).modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys),
+               case .success(let saved)? = result.saveResults[record.recordID] {
+                groups[i].records[key] = saved
+            }
+        }
+    }
+
+    /// Invites left for you that you haven't used.
+    func serverInvites() -> [ServerInviteNote] {
+        guard let me else { return [] }
+        var notes: [ServerInviteNote] = []
+        for group in groups {
+            guard let record = group.records["serverinvite-\(me)"], !(record["done"] as? Bool ?? false),
+                  let server = record.encryptedValues["server"] as? String,
+                  let code = record.encryptedValues["code"] as? String else { continue }
+            if notes.contains(where: { $0.server == server }) { continue }
+            notes.append(ServerInviteNote(id: record.recordID.recordName, from: record["fromName"] as? String ?? "Someone",
+                                          server: server, code: code, expires: record["expires"] as? Date ?? .distantPast))
+        }
+        return notes
+    }
+
+    /// You used (or turned down) your invite: tell the inviter.
+    func markServerInviteDone() async {
+        guard let me else { return }
+        let key = "serverinvite-\(me)"
+        for i in groups.indices {
+            guard let record = groups[i].records[key] else { continue }
+            record["done"] = true
+            if let result = try? await db(groups[i]).modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys),
+               case .success(let saved)? = result.saveResults[record.recordID] {
+                groups[i].records[key] = saved
+            }
+        }
+    }
+
     /// Mark one of your alerts as over ("I'm OK").
     func resolve(_ eventId: Int) async {
         for i in groups.indices {

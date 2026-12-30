@@ -554,7 +554,11 @@ final class AppModel {
             saveOffline()
             tracking.flush()
             await uploadPendingTrips()
-            await GarageSync.run(client: client, context: localStore.mainContext)
+            await GarageChoice.check(app: self, client: client)
+            if GarageChoice.decided(self) {
+                await GarageSync.run(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+            }
         } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
             waitingForApproval = true
             refreshError = nil
@@ -571,6 +575,8 @@ final class AppModel {
 
     /// Something wrong with the server copy (the app keeps working through iCloud).
     var serverCopyProblem: String?
+    /// Phone garage or server garage? Asked once per server.
+    var garageQuestion: GarageQuestion?
 
     /// Send this phone's copy to the server, and pick up what changed there.
     /// Never touches the map: that comes from iCloud.
@@ -587,9 +593,14 @@ final class AppModel {
             serverCopyProblem = nil
             tracking.flush()
             await uploadPendingTrips()
-            await GarageSync.run(client: client, context: localStore.mainContext)
+            await GarageChoice.check(app: self, client: client)
+            if GarageChoice.decided(self) {
+                await GarageSync.run(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+            }
             await ServerCopy.syncPlaces(app: self, client: client)
-            await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+            // Fresh invites for anyone in the group who hasn't answered yet.
+            if invitedGroupToServer { _ = try? await inviteGroupToServer() }
         } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
             waitingForApproval = true
         } catch let error as APIError where error.status == 401 {
@@ -597,6 +608,59 @@ final class AppModel {
         } catch {
             serverCopyProblem = "Your server can't be reached right now. Everything keeps working through iCloud, and the copy catches up later."
         }
+    }
+
+    // MARK: - Inviting the iCloud group to the server
+
+    private static let invitedKey = "serverCopy.invited"
+    /// You've asked your iCloud group to also save a copy on your server.
+    var invitedGroupToServer: Bool { defaults.bool(forKey: Self.invitedKey) }
+
+    /// Leave each person in your iCloud group a one-tap invite to also save a
+    /// copy on your server. Invites last two days; fresh ones are left again
+    /// for anyone who hasn't answered (and anyone new in the group).
+    @discardableResult
+    func inviteGroupToServer() async throws -> Int {
+        guard let client, let serverURL, serverCopy else {
+            throw APIError(status: 0, message: "Connect your server first, in Settings.")
+        }
+        defaults.set(true, forKey: Self.invitedKey)
+        var sent = 0
+        for member in cloud.otherMembers() {
+            let state = cloud.serverInviteState(for: member.user)
+            if state?.done == true || state?.fresh == true { continue }
+            var body: [String: Any?] = [:]
+            if let id = state?.serverUserId { body["user_id"] = id } else { body["name"] = member.name }
+            let invite: Invite = try await client.send("POST", "/api/app/invite", body: body)
+            await cloud.postServerInvite(for: member.user, server: serverURL.absoluteString, code: invite.code,
+                                         serverUserId: invite.userId, expires: Date().addingTimeInterval(TimeInterval(invite.expiresIn)))
+            sent += 1
+        }
+        return sent
+    }
+
+    /// An invite someone in your iCloud group left you, to also save a copy on their server.
+    var serverInvite: CloudFamily.ServerInviteNote? {
+        guard !isDemo, client == nil else { return nil }
+        _ = lastRefresh // Read again after each refresh.
+        return cloud.serverInvites().first { note in
+            note.expires > Date() && (defaults.object(forKey: "serverInvite.snooze.\(note.id)") as? Date ?? .distantPast) < Date()
+        }
+    }
+
+    func acceptServerInvite(_ note: CloudFamily.ServerInviteNote) async throws {
+        guard let server = APIClient.normalize(note.server) else {
+            throw APIError(status: 0, message: "That invite's server address doesn't look right.")
+        }
+        try await pair(PairLink(server: server, code: note.code, copy: true))
+        await cloud.markServerInviteDone()
+        phase = .ready
+        await refresh()
+    }
+
+    func snoozeServerInvite(_ note: CloudFamily.ServerInviteNote) {
+        defaults.set(Date().addingTimeInterval(7 * 86_400), forKey: "serverInvite.snooze.\(note.id)")
+        lastRefresh = Date()
     }
 
     /// The group's places again, after the server copy changed some.

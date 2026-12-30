@@ -412,6 +412,11 @@ struct DrivingSettingsView: View {
                     ? "The family map and safety, plus your garage, fill-ups, service and drives. This only changes your phone, not anyone else's."
                     : "Just the family map, driving and safety. The Garage tab and vehicles on the map are hidden. Nothing is deleted, and this only changes your phone.")
             }
+            if GarageBackup.available != nil {
+                Section { GarageBackupRow() } footer: {
+                    Text("Kept for 30 days after your server's garage replaced this phone's.")
+                }
+            }
             if garageOn && !garageCars.isEmpty {
                 Section {
                     Picker("Add my drive miles to", selection: Binding(
@@ -887,6 +892,8 @@ struct ServerModeCard: View {
     @Environment(AppModel.self) private var app
     @State private var confirm = false
     @State private var working = false
+    @State private var inviting = false
+    @State private var inviteNote: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -902,6 +909,30 @@ struct ServerModeCard: View {
                          ? "The map, places and alerts go through iCloud. Your server keeps a copy of this phone's location, drives, places and garage for the website and history."
                          : "The map, places and alerts go through your server. Everyone has to be signed in to it to show up.")
                         .font(.rounded(13)).foregroundStyle(.secondary)
+                }
+            }
+            if app.serverCopy && !app.cloud.otherMembers().isEmpty {
+                Button {
+                    Task {
+                        inviting = true
+                        do {
+                            let sent = try await app.inviteGroupToServer()
+                            inviteNote = sent == 0
+                                ? "Everyone has an invite already. New people in your group get one automatically."
+                                : "Sent to \(sent) \(sent == 1 ? "person" : "people"). They'll see a note in the app to tap. Anyone who doesn't still shows up in the app as usual."
+                        } catch {
+                            inviteNote = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                        }
+                        inviting = false
+                    }
+                } label: {
+                    Label(inviting ? "Sending…" : (app.invitedGroupToServer ? "Send invites again" : "Ask my iCloud group to save a copy here too"),
+                          systemImage: "person.2.badge.plus")
+                        .font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+                }
+                .disabled(inviting)
+                if let inviteNote {
+                    Text(inviteNote).font(.rounded(12)).foregroundStyle(.secondary)
                 }
             }
             if let problem = app.serverCopyProblem, app.serverCopy {
