@@ -50,15 +50,6 @@ export const safetyService = {
   async events(hours = 24): Promise<SafetyEvent[]> {
     return (await api.get<SafetyEvent[]>('/safety/events', { params: { hours } })).data
   },
-  async sos(latitude: number | null, longitude: number | null): Promise<SafetyEvent> {
-    return (await api.post<SafetyEvent>('/safety/sos', { latitude, longitude, kind: 'sos' })).data
-  },
-  async checkIn(latitude: number | null, longitude: number | null, message = ''): Promise<SafetyEvent> {
-    return (await api.post<SafetyEvent>('/safety/checkin', { latitude, longitude, message })).data
-  },
-  async imOk(id: number): Promise<SafetyEvent> {
-    return (await api.post<SafetyEvent>(`/safety/events/${id}/ok`)).data
-  },
   async settings(): Promise<SafetySettings> {
     return (await api.get<SafetySettings>('/safety/settings')).data
   },

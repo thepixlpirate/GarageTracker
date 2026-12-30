@@ -64,9 +64,6 @@ export const familyHubService = {
   async ring(userId: number): Promise<void> {
     await api.post('/safety/ring', { user_id: userId })
   },
-  async sos(latitude: number | null, longitude: number | null, message: string): Promise<void> {
-    await api.post('/safety/sos', { latitude, longitude, kind: 'sos', message })
-  },
   async alertSettings(): Promise<AlertSettings> {
     return (await api.get<AlertSettings>('/safety/settings')).data
   },

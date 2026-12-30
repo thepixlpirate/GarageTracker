@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Battery, Bell, Car, CloudLightning, MapPin, Moon, PawPrint, Plane, Siren, Timer, TriangleAlert } from 'lucide-react'
 import safetyService, { type SafetyEvent } from '../../services/safetyService'
 import familyHubService, { spotName, type AlertSettings } from '../../services/familyHubService'
@@ -17,7 +17,6 @@ import HomeAssistantCard from './HomeAssistantCard'
 
 function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): ReactElement {
   const [address, setAddress] = useState<string | null>(null)
-  const client = useQueryClient()
   useEffect(() => {
     if (event.latitude == null || event.longitude == null) return
     void spotName(event.latitude, event.longitude).then((r) => setAddress(r.address ?? r.name))
@@ -39,11 +38,11 @@ function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): Reac
           {event.latitude != null ? (
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${event.latitude},${event.longitude}`} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-pill bg-(--accent-solid) font-bold text-(--accent-on-solid)">Directions</a>
           ) : null}
-          {mine ? (
-            <button type="button" onClick={() => { void safetyService.imOk(event.id).then(() => client.invalidateQueries({ queryKey: ['hub', 'alerts'] })) }} className="flex h-12 items-center justify-center rounded-pill bg-(--accent-solid) font-bold text-(--accent-on-solid)">I'm safe</button>
-          ) : null}
           <a href="tel:911" className="flex h-12 items-center justify-center rounded-pill bg-danger font-bold text-white">Call 911</a>
         </div>
+        {mine ? (
+          <p className="text-sm text-text-mute">To tell everyone you&apos;re safe, open the GarageTracker app on your phone.</p>
+        ) : null}
       </div>
     </div>
   )
