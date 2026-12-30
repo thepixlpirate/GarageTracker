@@ -448,7 +448,7 @@ export default function LiveMapBanner(): ReactElement {
           <p className="text-sm text-garage-text-muted">
             {failed
               ? 'Could not load vehicle locations. It will retry automatically.'
-              : 'No locations yet. Set up your phone under My driver profile → My phone (free Traccar Client app), add a tracker to a vehicle under Edit → Phone trackers, or use Share Location in this browser to test.'}
+              : 'No locations yet. Connect the GarageTracker app on your iPhone to this server, and everyone shows up here.'}
           </p>
         </div>
         <Link to="/track" className="btn btn-secondary rounded-lg whitespace-nowrap">

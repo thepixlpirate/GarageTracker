@@ -1,13 +1,7 @@
-import { isMobileBrowser } from './mobile'
-
 /**
- * Determine the post-login destination for the current user.
- * Returns '/quick-entry' for mobile users with the setting enabled,
- * otherwise returns '/' (dashboard).
+ * Where to go after signing in: always the family map.
+ * (The old mobile Quick Entry page is gone; the app does that now.)
  */
-export function resolvePostLoginRoute(user: { mobile_quick_entry_enabled?: boolean }): string {
-  if (isMobileBrowser() && user.mobile_quick_entry_enabled) {
-    return '/quick-entry'
-  }
+export function resolvePostLoginRoute(_user?: { mobile_quick_entry_enabled?: boolean }): string {
   return '/'
 }

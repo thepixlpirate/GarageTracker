@@ -26,8 +26,6 @@ import OIDCSuccess from './pages/OIDCSuccess'
 import LinkAccount from './pages/LinkAccount'
 
 // Lazy load all other pages for performance
-const MobileQuickEntryGate = lazy(() => import('./components/MobileQuickEntryGate'))
-const QuickEntry = lazy(() => import('./pages/QuickEntry'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const SharedLocation = lazy(() => import('./pages/SharedLocation'))
 const WallDisplay = lazy(() => import('./pages/wall/WallDisplay'))
@@ -105,14 +103,12 @@ function App() {
 
                 {/* Protected routes */}
                 <Route element={<ProtectedRoute />}>
-                  {/* Quick Entry: protected but no Layout (mobile-optimized, minimal chrome) */}
-                  <Route path="/quick-entry" element={<QuickEntry />} />
+                  {/* The old Quick Entry page: the app does this now. */}
+                  <Route path="/quick-entry" element={<Navigate to="/" replace />} />
 
                   <Route path="/" element={<Layout />}>
                     <Route index element={<FamilyMap />} />
-                    <Route element={<MobileQuickEntryGate />}>
-                      <Route path="garage" element={<Dashboard />} />
-                    </Route>
+                    <Route path="garage" element={<Dashboard />} />
                     <Route path="analytics" element={<GarageAnalytics />} />
                     <Route path="calendar" element={<Calendar />} />
                     <Route path="address-book" element={<AddressBook />} />

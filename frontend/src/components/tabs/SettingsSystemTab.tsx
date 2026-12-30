@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Server, AlertCircle, Info, Shield, Users, AlertTriangle, Key, Wrench, Fuel, Bell, FileText, StickyNote, Camera, Archive, Smartphone } from 'lucide-react'
+import { Server, AlertCircle, Info, Shield, Users, AlertTriangle, Key, Wrench, Fuel, Bell, FileText, StickyNote, Camera, Archive } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useCanManageInstance } from '@/hooks/useCanManageInstance'
@@ -87,10 +87,6 @@ export default function SettingsSystemTab() {
 
   const [autoArchiveDays, setAutoArchiveDays] = useState('0')
   const [autoArchiveSaving, setAutoArchiveSaving] = useState(false)
-
-  // Mobile experience state
-  const [mobileQuickEntry, setMobileQuickEntry] = useState(true)
-  const [mobileQuickEntrySaving, setMobileQuickEntrySaving] = useState(false)
 
   // Fuel-tracking form defaults (issue #69)
   const [defaultPaymentMethod, setDefaultPaymentMethod] = useState<string>('')
@@ -211,7 +207,6 @@ export default function SettingsSystemTab() {
   // Load user's preferences
   useEffect(() => {
     if (currentUser) {
-      setMobileQuickEntry(currentUser.mobile_quick_entry_enabled ?? true)
       setDefaultPaymentMethod(currentUser.default_payment_method ?? '')
       setDefaultTripType(currentUser.default_trip_type ?? '')
     }
@@ -291,22 +286,6 @@ export default function SettingsSystemTab() {
       toast.error(t('archive.autoArchiveError'))
     } finally {
       setAutoArchiveSaving(false)
-    }
-  }
-
-  const handleMobileQuickEntryChange = async (enabled: boolean) => {
-    setMobileQuickEntrySaving(true)
-    setMobileQuickEntry(enabled)
-
-    try {
-      await api.put('/auth/me', { mobile_quick_entry_enabled: enabled })
-      await refreshUser()
-      toast.success(t('preferences.mobileSaved'))
-    } catch {
-      toast.error(t('preferences.mobileError'))
-      setMobileQuickEntry(currentUser?.mobile_quick_entry_enabled ?? true)
-    } finally {
-      setMobileQuickEntrySaving(false)
     }
   }
 
@@ -580,33 +559,6 @@ export default function SettingsSystemTab() {
           </div>
         )}
       </div>
-      )}
-
-      {/* Mobile Experience Card */}
-      {isAuthenticated && (
-        <div className="bg-garage-surface rounded-lg border border-garage-border p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <Smartphone className="w-6 h-6 text-(--accent-fg) mt-1" />
-            <div className="flex-1">
-              <h2 className="text-xl font-semibold text-garage-text mb-1">{t('mobile.title')}</h2>
-              <p className="text-sm text-garage-text-muted">
-                {t('mobile.description')}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <Toggle
-              label={t('mobile.quickEntry')}
-              checked={mobileQuickEntry}
-              onChange={handleMobileQuickEntryChange}
-              disabled={mobileQuickEntrySaving}
-            />
-            <p className="mt-1 text-sm text-garage-text-muted">
-              {t('mobile.quickEntryDescription')}
-            </p>
-          </div>
-        </div>
       )}
 
       {/* Fuel Tracking Defaults Card (issue #69) */}

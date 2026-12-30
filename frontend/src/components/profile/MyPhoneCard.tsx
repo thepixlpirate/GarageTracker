@@ -2,11 +2,11 @@
  * "My phone" on the driver profile (GarageTracker): location sharing and the
  * personal phone trackers that put you, not a vehicle, on the live map.
  */
-import { useCallback, useEffect, useId, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
-import { Copy, Loader2, Plus, Smartphone, Trash2 } from 'lucide-react'
-import { Button, Card, useConfirm } from '../ui'
-import { profileService, type MyTracker, type MyTrackerCreated } from '../../services/profileService'
+import { Loader2, Smartphone, Trash2 } from 'lucide-react'
+import { Card, useConfirm } from '../ui'
+import { profileService, type MyTracker } from '../../services/profileService'
 import { useTimeFormat } from '../../hooks/useTimeFormat'
 import { formatDateTime } from '../../utils/parseAPITimestamp'
 
@@ -18,12 +18,9 @@ interface Props {
 export default function MyPhoneCard({ sharing, onSharingChange }: Props): ReactElement {
   const confirm = useConfirm()
   const { timeFormat } = useTimeFormat()
-  const idBase = useId()
   const [trackers, setTrackers] = useState<MyTracker[]>([])
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [savingShare, setSavingShare] = useState(false)
-  const [revealed, setRevealed] = useState<MyTrackerCreated | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -51,18 +48,6 @@ export default function MyPhoneCard({ sharing, onSharingChange }: Props): ReactE
     }
   }
 
-  const create = async (): Promise<void> => {
-    setCreating(true)
-    try {
-      setRevealed(await profileService.createMyTracker('My phone'))
-      await load()
-    } catch {
-      toast.error('Could not add your phone')
-    } finally {
-      setCreating(false)
-    }
-  }
-
   const remove = async (tracker: MyTracker): Promise<void> => {
     const ok = await confirm({
       message: `Remove "${tracker.label || 'this phone'}"? It will stop putting you on the map.`,
@@ -76,39 +61,6 @@ export default function MyPhoneCard({ sharing, onSharingChange }: Props): ReactE
       toast.error('Could not remove that phone')
     }
   }
-
-  const copy = async (text: string, what: string): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success(`${what} copied`)
-    } catch {
-      toast.error('Could not copy. Select the text and copy it instead.')
-    }
-  }
-
-  const field = (id: string, title: string, value: string): ReactElement => (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-garage-text">
-        {title}
-      </label>
-      <div className="flex gap-2">
-        <input
-          id={id}
-          readOnly
-          value={value}
-          className="flex-1 rounded-lg border border-garage-border bg-garage-bg px-3 py-2 text-xs text-garage-text"
-        />
-        <button
-          type="button"
-          onClick={() => void copy(value, title)}
-          aria-label={`Copy ${title}`}
-          className="rounded-lg border border-garage-border bg-garage-bg px-3 py-2 text-garage-text hover:bg-garage-surface"
-        >
-          <Copy aria-hidden="true" className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
-  )
 
   return (
     <Card>
@@ -138,23 +90,6 @@ export default function MyPhoneCard({ sharing, onSharingChange }: Props): ReactE
             </span>
           </span>
         </label>
-
-        {revealed && (
-          <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-            {field(`${idBase}-url`, 'Server URL', revealed.server_url)}
-            {field(`${idBase}-id`, 'Device identifier', revealed.identifier)}
-            <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-2 text-xs text-yellow-500">
-              <strong>Copy the device identifier now.</strong> It is only shown once.
-            </p>
-            <button
-              type="button"
-              onClick={() => setRevealed(null)}
-              className="w-full rounded-lg border border-garage-border bg-garage-bg px-3 py-2 text-sm text-garage-text hover:bg-garage-surface"
-            >
-              I've copied it
-            </button>
-          </div>
-        )}
 
         {loading ? (
           <div className="flex justify-center py-4">
@@ -191,22 +126,12 @@ export default function MyPhoneCard({ sharing, onSharingChange }: Props): ReactE
           )
         )}
 
-        <div className="rounded-lg border border-garage-border bg-garage-bg p-4 text-sm text-garage-text-muted">
-          <ol className="list-decimal space-y-1 pl-5">
-            <li>Install the free Traccar Client app.</li>
-            <li>Tap Add my phone and copy the two values into the app.</li>
-            <li>Set location access to Always and turn tracking on.</li>
-          </ol>
-          <p className="mt-2">
-            Already have this phone on a vehicle? Skip this. Instead open that vehicle's Phone trackers,
-            set Carried by to you and choose "only while driving".
+        <div className="flex items-start gap-3 rounded-lg border border-garage-border bg-garage-bg p-4 text-sm text-garage-text-muted">
+          <Smartphone aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-(--accent-fg)" />
+          <p>
+            Your location comes from the GarageTracker app on your iPhone. In the app, open Settings and connect
+            this server; it shares your spot and drives here on its own.
           </p>
-        </div>
-
-        <div className="flex justify-end">
-          <Button variant="primary" icon={Plus} loading={creating} onClick={() => void create()}>
-            Add my phone
-          </Button>
         </div>
       </div>
     </Card>
