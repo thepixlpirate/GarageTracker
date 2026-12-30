@@ -278,31 +278,9 @@ struct HubPanel<Accessory: View>: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
-                        // Distance and battery in the top corners beside their photo;
-                        // tapping one stretches it (toward the middle) to say more.
-                        HStack(alignment: .top, spacing: 8) {
-                            if let away = distanceText(person) {
-                                Button { toggleBubble(.distance) } label: {
-                                    pill(pillBubble == .distance ? "\(person.driver.firstName) is \(distanceWords(person) ?? away) from you" : away,
-                                         symbol: "mappin", color: .primary)
-                                }
-                                .buttonStyle(PressableStyle())
-                                .accessibilityLabel("\(person.driver.firstName) is \(distanceWords(person) ?? away) from you")
-                            }
-                            Spacer(minLength: 0)
-                            if let battery = person.batteryPct {
-                                let charging = person.charging == true
-                                Button { toggleBubble(.battery) } label: {
-                                    pill(pillBubble == .battery ? batteryWords(person, battery: battery, charging: charging) : "\(Int(battery))%",
-                                         symbol: BatterySymbol.name(battery, charging: charging),
-                                         color: charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
-                                }
-                                .buttonStyle(PressableStyle())
-                                .accessibilityLabel(batteryWords(person, battery: battery, charging: charging))
-                            }
-                        }
-                        .padding(.top, 8)
-                        .padding(.horizontal, 14)
+                        // Room for the distance and battery pills (drawn over the
+                        // photo below, so they stretch in front of it).
+                        Color.clear.frame(height: 42)
                         // The name right under their photo, then the buttons.
                         Text(person.driver.name)
                             .font(.rounded(24, .bold))
@@ -429,6 +407,9 @@ struct HubPanel<Accessory: View>: View {
                 }
             }
             .overlay(alignment: .top) {
+                if let person = selected { cornerPills(person) }
+            }
+            .overlay(alignment: .top) {
                 // Sits just above the panel and rides up and down with it.
                 accessory()
                     .padding(.horizontal)
@@ -484,6 +465,36 @@ struct HubPanel<Accessory: View>: View {
         let km = meters / 1000
         if km < 0.1 { return "\(Int((meters / 10).rounded() * 10)) m" }
         return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
+    }
+
+    /// Distance and battery in the top corners beside their photo; tapping
+    /// one stretches it (toward the middle, in front of the photo) to say more.
+    @ViewBuilder private func cornerPills(_ person: LivePerson) -> some View {
+        // Distance and battery in the top corners beside their photo;
+        // tapping one stretches it (toward the middle) to say more.
+        HStack(alignment: .top, spacing: 8) {
+            if let away = distanceText(person) {
+                Button { toggleBubble(.distance) } label: {
+                    pill(pillBubble == .distance ? "\(person.driver.firstName) is \(distanceWords(person) ?? away) from you" : away,
+                         symbol: "mappin", color: .primary)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("\(person.driver.firstName) is \(distanceWords(person) ?? away) from you")
+            }
+            Spacer(minLength: 0)
+            if let battery = person.batteryPct {
+                let charging = person.charging == true
+                Button { toggleBubble(.battery) } label: {
+                    pill(pillBubble == .battery ? batteryWords(person, battery: battery, charging: charging) : "\(Int(battery))%",
+                         symbol: BatterySymbol.name(battery, charging: charging),
+                         color: charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(batteryWords(person, battery: battery, charging: charging))
+            }
+        }
+        .padding(.top, 8)
+        .padding(.horizontal, 14)
     }
 
     private func toggleBubble(_ which: PillBubble) {
