@@ -448,14 +448,22 @@ struct DocumentsView: View {
 struct DocumentDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Bindable var document: CarDocument
+    /// The term that was opened.
+    let opened: CarDocument
+    /// The term on show: after "Renewed" it's the new one, and tapping a
+    /// term under History shows that one.
+    @State private var viewing: CarDocument?
+    private var document: CarDocument { viewing ?? opened }
+
+    init(document: CarDocument) { opened = document }
+
     @State private var editing = false
     @State private var renewing = false
     @State private var confirmDelete = false
     @State private var showPhoto = false
 
     private var history: [CarDocument] {
-        (document.car?.documents ?? []).filter { $0.kind == document.kind }.sorted { ($0.startDate ?? .distantPast) > ($1.startDate ?? .distantPast) }
+        (opened.car?.documents ?? []).filter { $0.kind == opened.kind }.sorted { ($0.startDate ?? .distantPast) > ($1.startDate ?? .distantPast) }
     }
 
     var body: some View {
@@ -489,6 +497,7 @@ struct DocumentDetailView: View {
                     Text("History").font(.rounded(16, .bold)).padding(.top, 6)
                     VStack(spacing: 0) {
                         ForEach(history) { past in
+                            Button { withAnimation(.snappy) { viewing = past } } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
@@ -506,6 +515,9 @@ struct DocumentDetailView: View {
                                 if let cost = past.cost { Text(Units.money(cost)).font(.rounded(13, .bold)) }
                             }
                             .padding(11)
+                            .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                             if past != history.last { Divider().padding(.leading, 14) }
                         }
                     }
@@ -524,15 +536,23 @@ struct DocumentDetailView: View {
         .sheet(isPresented: $editing) {
             if let car = document.car { DocumentEditView(car: car, document: document, kind: document.kind) }
         }
-        .sheet(isPresented: $renewing) {
-            if let car = document.car { DocumentEditView(car: car, document: nil, kind: document.kind, renewing: document) }
+        .sheet(isPresented: $renewing, onDismiss: {
+            // Show the new term once it's saved.
+            if let newest = history.first, newest.persistentModelID != document.persistentModelID,
+               (newest.startDate ?? .distantPast) >= (document.startDate ?? .distantPast) {
+                withAnimation(.snappy) { viewing = newest }
+            }
+        }) {
+            if let car = document.car { DocumentEditView(car: car, document: nil, kind: document.kind, renewing: history.first ?? document) }
         }
         .confirmationDialog("Delete this \(document.title.lowercased())?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                Notifier.cancel(document)
-                context.delete(document)
+                let gone = document
+                Notifier.cancel(gone)
+                let rest = history.filter { $0.persistentModelID != gone.persistentModelID }
+                context.delete(gone)
                 try? context.save()
-                dismiss()
+                if gone.persistentModelID == opened.persistentModelID || rest.isEmpty { dismiss() } else { viewing = rest.first }
             }
         }
     }
