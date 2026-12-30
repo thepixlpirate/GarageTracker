@@ -237,6 +237,14 @@ struct GarageVehicle: Decodable, Identifiable, Hashable {
     let averageLPer100km: FlexNumber?
     /// Whose vehicle it is on the family map.
     var personUserId: Int? = nil
+    /// Someone else's vehicle they shared with you, and who.
+    var isSharedWithMe: Bool? = nil
+    var sharedByName: String? = nil
+    var sharedByUsername: String? = nil
+    /// "read" (look only) or "write" (can log).
+    var sharePermission: String? = nil
+    var ownerUserId: Int? = nil
+    var sharedWithMe: Bool { isSharedWithMe ?? false }
 
     var id: String { vin }
 
@@ -265,6 +273,11 @@ struct GarageVehicle: Decodable, Identifiable, Hashable {
         case overdueMaintenanceCount = "overdue_maintenance_count"
         case averageLPer100km = "average_l_per_100km"
         case personUserId = "person_user_id"
+        case isSharedWithMe = "is_shared_with_me"
+        case sharedByName = "shared_by_name"
+        case sharedByUsername = "shared_by_username"
+        case sharePermission = "share_permission"
+        case ownerUserId = "owner_user_id"
     }
 
     init(
@@ -307,6 +320,12 @@ struct GarageVehicle: Decodable, Identifiable, Hashable {
         upcomingMaintenanceCount = try c.decodeIfPresent(Int.self, forKey: .upcomingMaintenanceCount) ?? 0
         overdueMaintenanceCount = try c.decodeIfPresent(Int.self, forKey: .overdueMaintenanceCount) ?? 0
         averageLPer100km = try? c.decodeIfPresent(FlexNumber.self, forKey: .averageLPer100km)
+        personUserId = try? c.decodeIfPresent(Int.self, forKey: .personUserId)
+        isSharedWithMe = try? c.decodeIfPresent(Bool.self, forKey: .isSharedWithMe)
+        sharedByName = try? c.decodeIfPresent(String.self, forKey: .sharedByName)
+        sharedByUsername = try? c.decodeIfPresent(String.self, forKey: .sharedByUsername)
+        sharePermission = try? c.decodeIfPresent(String.self, forKey: .sharePermission)
+        ownerUserId = try? c.decodeIfPresent(Int.self, forKey: .ownerUserId)
     }
 }
 

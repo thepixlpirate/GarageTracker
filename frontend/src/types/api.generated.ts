@@ -23973,6 +23973,8 @@ export interface components {
             nickname?: string | null;
             /** Overdue Maintenance Count */
             overdue_maintenance_count: number;
+            /** Owner User Id */
+            owner_user_id?: number | null;
             /** Owner Relationship */
             owner_relationship?: string | null;
             /** Owner Relationship Custom */
@@ -23992,6 +23994,8 @@ export interface components {
             secondary_usage_enabled: boolean;
             /** Share Permission */
             share_permission?: string | null;
+            /** Shared By Name */
+            shared_by_name?: string | null;
             /** Shared By Username */
             shared_by_username?: string | null;
             /** Total Documents */

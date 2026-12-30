@@ -198,8 +198,8 @@ function VehicleStatisticsCard({ stats, selectMode = false, selected = false, on
               <span className="sr-only">
                 {' '}
                 {stats.share_permission === 'write'
-                  ? t('vehicleStatisticsCardExtra.sharedByCanEdit', { username: stats.shared_by_username })
-                  : t('vehicleStatisticsCardExtra.sharedByViewOnly', { username: stats.shared_by_username })}
+                  ? t('vehicleStatisticsCardExtra.sharedByCanEdit', { username: stats.shared_by_name ?? stats.shared_by_username })
+                  : t('vehicleStatisticsCardExtra.sharedByViewOnly', { username: stats.shared_by_name ?? stats.shared_by_username })}
               </span>
             </Badge>
           </div>
@@ -256,10 +256,10 @@ function VehicleStatisticsCard({ stats, selectMode = false, selected = false, on
           <p className="text-sm text-text-mute">
             {stats.share_permission === 'write'
               ? t('vehicleStatisticsCardExtra.sharedByCanEdit', {
-                  username: stats.shared_by_username,
+                  username: stats.shared_by_name ?? stats.shared_by_username,
                 })
               : t('vehicleStatisticsCardExtra.sharedByViewOnly', {
-                  username: stats.shared_by_username,
+                  username: stats.shared_by_name ?? stats.shared_by_username,
                 })}
             {stats.owner_relationship
               ? ` · ${

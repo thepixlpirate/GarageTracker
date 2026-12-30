@@ -78,6 +78,30 @@ final class Car {
     var personSynced: Bool = true
     var createdAt: Date = Date()
 
+    // "Who can see this": sharing one vehicle with the people you pick.
+    /// The iCloud zone it's shared through ("car-<id>"), on the owner's
+    /// phone and on the phones of everyone it's shared with.
+    var shareZone: String?
+    /// Who you shared it with: iCloud people, or server user numbers.
+    var sharedWith: [String] = []
+    /// The server copy of "who can see this" still has to catch up.
+    var serverSharesSynced: Bool = true
+    /// Someone else's vehicle shared with you through iCloud: the owner's
+    /// iCloud name. Nil for your own vehicles.
+    var shareOwner: String?
+    /// Someone else's vehicle shared with you through the family server.
+    var serverShared: Bool = false
+    /// The owner's name, for "Shared by Jen".
+    var sharedByName: String = ""
+    /// Shared so you can look but not log (a server "view only" share).
+    var sharedReadOnly: Bool = false
+
+    /// Someone else's vehicle that they shared with you.
+    var isSharedWithMe: Bool { shareOwner != nil || serverShared }
+    var sharedByFirstName: String {
+        sharedByName.split(separator: " ").first.map(String.init) ?? (sharedByName.isEmpty ? "Someone" : sharedByName)
+    }
+
     @Relationship(deleteRule: .cascade, inverse: \ServiceEntry.car) var services: [ServiceEntry]? = []
     @Relationship(deleteRule: .cascade, inverse: \FuelEntry.car) var fuelings: [FuelEntry]? = []
     @Relationship(deleteRule: .cascade, inverse: \ReminderItem.car) var reminders: [ReminderItem]? = []

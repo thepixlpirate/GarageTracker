@@ -104,6 +104,10 @@ class VehicleStatistics(BaseModel):
     # Sharing info (for shared vehicles)
     is_shared_with_me: bool = False
     shared_by_username: str | None = None
+    # The owner's display name, for "Shared by Jen".
+    shared_by_name: str | None = None
+    # Who owns it (GarageTracker: the app keeps only its own and shared ones).
+    owner_user_id: int | None = None
     share_permission: str | None = None  # 'read' or 'write'
     owner_relationship: str | None = None
     owner_relationship_custom: str | None = None

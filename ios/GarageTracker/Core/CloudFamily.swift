@@ -19,7 +19,7 @@ final class CloudFamily {
     static let containerID = "iCloud.com.thepixlpirate.garagetracker"
     static let zonePrefix = "group-"
 
-    private lazy var container = CKContainer(identifier: Self.containerID)
+    lazy var container = CKContainer(identifier: Self.containerID)
 
     /// Whether this copy of the app is set up for iCloud. Touching iCloud
     /// without it stops the app, so everything checks this first.
@@ -43,8 +43,8 @@ final class CloudFamily {
         return containers.contains { $0 == containerID || $0.hasSuffix("*") }
         #endif
     }()
-    private var privateDB: CKDatabase { container.privateCloudDatabase }
-    private var sharedDB: CKDatabase { container.sharedCloudDatabase }
+    var privateDB: CKDatabase { container.privateCloudDatabase }
+    var sharedDB: CKDatabase { container.sharedCloudDatabase }
 
     struct Group {
         let zoneID: CKRecordZone.ID
@@ -142,7 +142,8 @@ final class CloudFamily {
 
     private func loadZones() async throws {
         let mine = try await privateDB.allRecordZones().filter { $0.zoneID.zoneName.hasPrefix(Self.zonePrefix) }
-        let shared = try await sharedDB.allRecordZones()
+        // Shared vehicles have zones of their own ("car-…"); they aren't groups.
+        let shared = try await sharedDB.allRecordZones().filter { $0.zoneID.zoneName.hasPrefix(Self.zonePrefix) }
         var next: [Group] = []
         for zone in mine {
             next.append(groups.first { $0.zoneID == zone.zoneID } ?? Group(zoneID: zone.zoneID, isOwner: true))
@@ -252,6 +253,12 @@ final class CloudFamily {
                 }
                 _ = try? await sharedDB.modifyRecordZones(saving: [], deleting: [group.zoneID])
             }
+        }
+        // Vehicles you shared are unshared, and ones shared with you are left.
+        for db in [privateDB, sharedDB] {
+            let zones = (try? await db.allRecordZones()) ?? []
+            let cars = zones.map(\.zoneID).filter { $0.zoneName.hasPrefix(CarShares.zonePrefix) }
+            if !cars.isEmpty { _ = try? await db.modifyRecordZones(saving: [], deleting: cars) }
         }
         for db in [privateDB, sharedDB] {
             if let subs = try? await db.allSubscriptions() {
@@ -550,6 +557,63 @@ final class CloudFamily {
         }
         if groups.isEmpty { return "You're not in a group yet." }
         return failed.map(Self.describe)
+    }
+
+    // MARK: - Shared vehicles
+
+    /// A note telling one person a vehicle was shared with them, so their
+    /// phone can open it. Only the vehicle's own people can open the link.
+    struct CarShareNote {
+        let id: String
+        let url: URL
+        let stamp: String
+    }
+
+    /// Leave the note in every group the person is in.
+    func postCarShare(_ car: UUID, carName: String, url: URL, for user: String) async {
+        let key = "carshare-\(car.uuidString)-\(user)"
+        for i in groups.indices where groups[i].members.contains(where: { ($0["user"] as? String) == user }) {
+            let record = groups[i].records[key] ?? CKRecord(recordType: "CarShare", recordID: .init(recordName: key, zoneID: groups[i].zoneID))
+            record["for"] = user
+            record["fromName"] = myName
+            record["at"] = Date()
+            record.encryptedValues["car"] = carName
+            record.encryptedValues["url"] = url.absoluteString
+            if let result = try? await db(groups[i]).modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys),
+               case .success(let saved)? = result.saveResults[record.recordID] {
+                groups[i].records[key] = saved
+            }
+        }
+    }
+
+    /// Take the notes back (unshared, or the vehicle was deleted).
+    func removeCarShare(_ car: UUID, for users: [String]? = nil) async {
+        let prefix = "carshare-\(car.uuidString)-"
+        for i in groups.indices {
+            let ids = groups[i].records.keys.filter { key in
+                key.hasPrefix(prefix) && (users == nil || users!.contains(String(key.dropFirst(prefix.count))))
+            }
+            guard !ids.isEmpty else { continue }
+            let recordIDs = ids.map { CKRecord.ID(recordName: $0, zoneID: groups[i].zoneID) }
+            if (try? await db(groups[i]).modifyRecords(saving: [], deleting: recordIDs)) != nil {
+                for id in ids { groups[i].records.removeValue(forKey: id) }
+            }
+        }
+    }
+
+    /// Vehicles shared with you, waiting to be opened.
+    func carShareNotes() -> [CarShareNote] {
+        guard let me else { return [] }
+        var notes: [CarShareNote] = []
+        for group in groups {
+            for (key, record) in group.records where record.recordType == "CarShare" && (record["for"] as? String) == me {
+                guard let text = record.encryptedValues["url"] as? String, let url = URL(string: text),
+                      !notes.contains(where: { $0.url == url }) else { continue }
+                let at = (record["at"] as? Date)?.timeIntervalSince1970 ?? 0
+                notes.append(CarShareNote(id: key, url: url, stamp: "\(text)|\(Int(at))"))
+            }
+        }
+        return notes
     }
 
     // MARK: - Server invites

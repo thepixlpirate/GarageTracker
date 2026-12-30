@@ -109,7 +109,7 @@ export default function GarageCard({ stats, next, selectMode = false, selected =
           <BrandLogo make={stats.make} size={38} />
           {stats.is_shared_with_me ? (
             <span className="flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">
-              <Share2 size={12} aria-hidden /> {stats.shared_by_username ?? 'Shared'}
+              <Share2 size={12} aria-hidden /> {stats.shared_by_name ?? stats.shared_by_username ?? 'Shared'}
             </span>
           ) : null}
         </div>

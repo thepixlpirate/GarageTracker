@@ -456,7 +456,7 @@ struct GarageMatch: Identifiable {
         let declined = Set(UserDefaults.standard.stringArray(forKey: declinedKey) ?? [])
         let linked = Set(cars.compactMap(\.serverVIN))
         let open = server.filter { !linked.contains($0.vin) }
-        for car in cars where car.serverVIN == nil {
+        for car in cars where car.serverVIN == nil && !car.isSharedWithMe {
             for vehicle in open where !declined.contains("\(car.id.uuidString)|\(vehicle.vin)") {
                 if !car.vin.isEmpty, car.vin.uppercased() == vehicle.vin.uppercased() {
                     return GarageMatch(car: car, vehicle: vehicle, sameVIN: true)
@@ -547,7 +547,13 @@ struct CarCard: View {
                             if let subtitle = car.subtitle {
                                 Text(subtitle).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
+                            if car.isSharedWithMe {
+                                Label("Shared by \(car.sharedByFirstName)", systemImage: "person.2.fill")
+                                    .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
+                            } else if !car.sharedWith.isEmpty {
+                                Label("Shared", systemImage: "person.2.fill")
+                                    .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
+                            } else if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
                                 Label("\(car.personName.split(separator: " ").first.map(String.init) ?? car.personName)'s", systemImage: "person.fill")
                                     .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
                             }

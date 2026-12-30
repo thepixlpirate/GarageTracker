@@ -59,7 +59,7 @@ enum GarageSync {
         let cars = (try? context.fetch(FetchDescriptor<Car>())) ?? []
         // A vehicle you said belongs to someone goes onto the family server
         // (it needs its VIN there), so it shows up with them on the map.
-        for car in cars where car.serverVIN == nil && car.personUserId != nil && car.vin.count == 17 && !car.vin.hasPrefix("DEMO") {
+        for car in cars where car.serverVIN == nil && car.personUserId != nil && !car.isSharedWithMe && car.vin.count == 17 && !car.vin.hasPrefix("DEMO") {
             let known = ["Car", "Truck", "SUV", "Motorcycle", "ATV", "RV"]
             let body: [String: Any?] = [
                 "vin": car.vin.uppercased(), "nickname": car.title,
@@ -77,7 +77,7 @@ enum GarageSync {
             } catch {}
         }
         for car in cars {
-            guard let vin = car.serverVIN, vin.count == 17 else { continue }
+            guard let vin = car.serverVIN, vin.count == 17, !car.sharedReadOnly else { continue }
             if !car.personSynced {
                 struct Out: Decodable {}
                 let body: [String: Any?] = ["user_id": car.personUserId]

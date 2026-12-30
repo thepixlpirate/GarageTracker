@@ -36532,6 +36532,17 @@
             ],
             "title": "Owner Relationship Custom"
           },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
           "person_user_id": {
             "anyOf": [
               {
@@ -36591,6 +36602,17 @@
               }
             ],
             "title": "Share Permission"
+          },
+          "shared_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By Name"
           },
           "shared_by_username": {
             "anyOf": [

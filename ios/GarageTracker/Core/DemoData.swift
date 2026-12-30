@@ -133,6 +133,10 @@ extension DemoData {
         crv.parkedLongitude = home.longitude
         crv.parkedAt = now.addingTimeInterval(-3_600)
         crv.plate = "8GFB582"
+        // Sam's, shared with you; your truck is shared with Sam.
+        crv.shareOwner = "demo-sam"
+        crv.sharedByName = "Sam Rivera"
+        truck.sharedWith = ["2"]
 
         let corolla = Car(name: "Jordan's car", year: 2016, make: "Toyota", model: "Corolla", vin: vehicles[2].vin, vehicleType: "Car")
         corolla.odometerKm = 151_030

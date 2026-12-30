@@ -28,12 +28,12 @@ enum GarageChoice {
     private static func markDecided(_ app: AppModel) { UserDefaults.standard.set(true, forKey: key(app)) }
 
     private static func phoneCars(_ context: ModelContext) -> [Car] {
-        ((try? context.fetch(FetchDescriptor<Car>())) ?? []).filter { !$0.vin.hasPrefix("DEMO") }
+        ((try? context.fetch(FetchDescriptor<Car>())) ?? []).filter { !$0.vin.hasPrefix("DEMO") && !$0.isSharedWithMe }
     }
 
     /// Your own vehicles on the server: ones not shown with someone else.
     private static func mine(_ vehicles: [GarageVehicle], me: Int?) -> [GarageVehicle] {
-        vehicles.filter { $0.personUserId == nil || $0.personUserId == me }
+        vehicles.filter { ($0.personUserId == nil || $0.personUserId == me) && !$0.sharedWithMe }
     }
 
     /// Ask, or settle it quietly when only one side has vehicles.

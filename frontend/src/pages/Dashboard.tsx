@@ -83,7 +83,8 @@ export default function Dashboard() {
       // The shared public settings: cached, so a revisit doesn't ask again,
       // and a Settings save refreshes it.
       const [dashRes, settings] = await Promise.all([
-        api.get('/dashboard'),
+        // Your own vehicles and the ones shared with you, the same as the app.
+        api.get('/dashboard', { params: { mine: true } }),
         queryClient.fetchQuery(publicSettingsQuery).catch((): PublicSetting[] => []),
       ])
       const ffEnabled = settingEnabled(settings, 'family_friends_enabled')

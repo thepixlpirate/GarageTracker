@@ -62,6 +62,7 @@ async def calculate_vehicle_stats(
     share_permission: str | None = None,
     owner_relationship: str | None = None,
     owner_relationship_custom: str | None = None,
+    shared_by_name: str | None = None,
 ) -> VehicleStatistics:
     """Calculate statistics for a single vehicle"""
 
@@ -216,6 +217,7 @@ async def calculate_vehicle_stats(
         archived_visible=vehicle.archived_visible,
         is_shared_with_me=is_shared_with_me,
         shared_by_username=shared_by_username,
+        shared_by_name=shared_by_name,
         share_permission=share_permission,
         owner_relationship=owner_relationship,
         owner_relationship_custom=owner_relationship_custom,
@@ -414,6 +416,7 @@ async def calculate_fleet_health(
 
 @router.get("", response_model=DashboardResponse)
 async def get_dashboard(
+    mine: bool = False,
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ):
@@ -428,7 +431,12 @@ async def get_dashboard(
     """
     vehicle_stats = []
 
-    if (me := restricted_user(current_user)) is not None:
+    # `mine` (the GarageTracker app and garage page): even an admin sees just
+    # their own vehicles plus the ones shared with them, like everyone else.
+    me = restricted_user(current_user)
+    if me is None and mine and current_user is not None:
+        me = current_user
+    if me is not None:
         # Non-admin user: get owned vehicles
         owned_result = await db.execute(
             select(Vehicle).where(
@@ -464,6 +472,7 @@ async def get_dashboard(
                 vehicle,
                 is_shared_with_me=True,
                 shared_by_username=owner.username,
+                shared_by_name=owner.full_name or owner.username,
                 share_permission=share.permission,
                 owner_relationship=owner.relationship,
                 owner_relationship_custom=owner.relationship_custom,
@@ -486,6 +495,18 @@ async def get_dashboard(
 
     # Whose each vehicle is (GarageTracker).
     if vehicle_stats:
+        owners = {
+            vin: user_id
+            for vin, user_id in (
+                await db.execute(
+                    select(Vehicle.vin, Vehicle.user_id).where(
+                        Vehicle.vin.in_([v.vin for v in vehicle_stats])
+                    )
+                )
+            ).all()
+        }
+        for stats in vehicle_stats:
+            stats.owner_user_id = owners.get(stats.vin)
         from app.models.garagetracker import VehiclePerson
 
         people = {

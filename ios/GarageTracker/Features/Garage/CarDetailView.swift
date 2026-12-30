@@ -20,7 +20,7 @@ struct CarDetailView: View {
     @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
     enum Sheet: Identifiable {
-        case edit, service, fuel, charge, reminder, odometer, export
+        case edit, service, fuel, charge, reminder, odometer, export, sharing
         case document(String)
         case editReminder(ReminderItem)
         case log(String)
@@ -34,6 +34,7 @@ struct CarDetailView: View {
             case .reminder: return "reminder"
             case .odometer: return "odometer"
             case .export: return "export"
+            case .sharing: return "sharing"
             case let .document(kind): return "doc-\(kind)"
             case let .editReminder(item): return "r-\(item.id)"
             case let .log(code): return "log-\(code)"
@@ -76,7 +77,8 @@ struct CarDetailView: View {
                             oilCard
                         }
                     }
-                    actions
+                    if !car.sharedReadOnly { actions }
+                    sharingCard
                     dueCard
                     documentsStrip
                     tiles
@@ -96,11 +98,17 @@ struct CarDetailView: View {
         .toolbarBackground(barSolid ? .visible : .hidden, for: .navigationBar)
         .fontDesign(.rounded)
         .toolbar {
-            Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }
-                .accessibilityLabel("Edit vehicle")
+            // Only the owner changes or deletes a shared vehicle.
+            if !car.isSharedWithMe {
+                Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("Edit vehicle")
+            }
             Menu {
                 Button { sheet = .export } label: { Label("Export records", systemImage: "square.and.arrow.up") }
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete vehicle", systemImage: "trash") }
+                if !car.isSharedWithMe {
+                    Button { sheet = .sharing } label: { Label("Who can see this", systemImage: "person.2.fill") }
+                    Button(role: .destructive) { confirmDelete = true } label: { Label("Delete vehicle", systemImage: "trash") }
+                }
             } label: {
                 Image(systemName: "ellipsis")
             }
@@ -115,6 +123,7 @@ struct CarDetailView: View {
             case .reminder: ReminderEditView(car: car, item: nil)
             case .odometer: OdometerUpdateView(car: car).presentationDetents([.medium])
             case .export: ExportSheet(car: car)
+            case .sharing: VehicleSharingSheet(car: car)
             case let .document(kind): DocumentEditView(car: car, document: nil, kind: kind)
             case let .editReminder(item): ReminderEditView(car: car, item: item)
             case let .log(code): ServiceEditView(car: car, entry: nil, preset: code)
@@ -124,6 +133,7 @@ struct CarDetailView: View {
             Button("Delete vehicle and all its records", role: .destructive) {
                 for reminder in car.reminders ?? [] { Notifier.cancel(reminder) }
                 for doc in car.documents ?? [] { Notifier.cancel(doc) }
+                app.vehicleDeleted(car)
                 context.delete(car)
                 try? context.save()
                 dismiss()
@@ -757,21 +767,71 @@ struct CarDetailView: View {
         }
     }
 
+    // MARK: - Who can see this
+
+    @ViewBuilder private var sharingCard: some View {
+        if car.isSharedWithMe {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2.fill")
+                    .font(.rounded(16, .semibold)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Color.brand, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Shared by \(car.sharedByFirstName)").font(.rounded(15, .bold))
+                    Text(car.sharedReadOnly
+                         ? "You can see its records and what's due."
+                         : "You can log services, fill-ups and charges. Only \(car.sharedByFirstName) can change its details.")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .card()
+        } else {
+            Button { sheet = .sharing } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: car.sharedWith.isEmpty ? "lock.fill" : "person.2.fill")
+                        .font(.rounded(16, .semibold)).foregroundStyle(car.sharedWith.isEmpty ? Color.brand : .white)
+                        .frame(width: 40, height: 40)
+                        .background(car.sharedWith.isEmpty ? Color.brand.opacity(0.14) : Color.brand, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Who can see this").font(.rounded(15, .bold)).foregroundStyle(.primary)
+                        Text(sharingSummary).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .card()
+        }
+    }
+
+    private var sharingSummary: String {
+        guard !car.sharedWith.isEmpty else { return "Only you" }
+        let names = VehicleSharingSheet.names(for: car, app: app)
+        if names.isEmpty { return "You and \(car.sharedWith.count) \(car.sharedWith.count == 1 ? "other person" : "others")" }
+        return "You and " + ListFormatter.localizedString(byJoining: names)
+    }
+
     @ViewBuilder private var serverCard: some View {
         if app.isConnected, let serverVIN = car.serverVIN {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Shared with your family", systemImage: "checkmark.icloud.fill").font(.rounded(13, .bold)).foregroundStyle(Color.brand)
+                Label("Saved on your server", systemImage: "checkmark.icloud.fill").font(.rounded(13, .bold)).foregroundStyle(Color.brand)
                 Text("Services and fill-ups logged here also show on the website, with its reminders and reports.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
                 HStack {
                     NavigationLink { VehicleDetailView(vin: serverVIN) } label: { Text("More details") }
                         .font(.rounded(12, .bold))
                     Spacer()
-                    Button("Not the same vehicle", role: .destructive) {
-                        car.serverVIN = nil
-                        try? context.save()
+                    if !car.isSharedWithMe {
+                        Button("Not the same vehicle", role: .destructive) {
+                            car.serverVIN = nil
+                            try? context.save()
+                        }
+                        .font(.rounded(11, .semibold))
                     }
-                    .font(.rounded(11, .semibold))
                 }
             }
             .card()

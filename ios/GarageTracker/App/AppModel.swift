@@ -527,12 +527,13 @@ final class AppModel {
         }
         do {
             async let liveCall: LiveResponse = client.get("/api/tracking/live")
-            async let garageCall: Dashboard = client.get("/api/dashboard")
+            async let garageCall: Dashboard = client.get("/api/dashboard?mine=true")
             async let profileCall: Profile = client.get("/api/profile/me")
             let (newLive, garage, me) = try await (liveCall, garageCall, profileCall)
             live = newLive
             vehicles = garage.vehicles
             profile = me
+            await ServerShared.update(garage.vehicles, client: client, context: localStore.mainContext)
             if waitingForApproval {
                 // Just let in: start sharing this phone's location.
                 waitingForApproval = false
@@ -582,8 +583,9 @@ final class AppModel {
     /// Never touches the map: that comes from iCloud.
     private func refreshServerCopy(_ client: APIClient) async {
         do {
-            let garage: Dashboard = try await client.get("/api/dashboard")
-            vehicles = garage.vehicles
+            let garage: Dashboard = try await client.get("/api/dashboard?mine=true")
+            // Vehicles shared with you come through iCloud here, not the server.
+            vehicles = garage.vehicles.filter { !$0.sharedWithMe }
             if waitingForApproval {
                 waitingForApproval = false
                 await ensureTracker(client)
@@ -597,6 +599,7 @@ final class AppModel {
             if GarageChoice.decided(self) {
                 await GarageSync.run(client: client, context: localStore.mainContext)
                 await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+                await CarShares.mirrorToServer(app: self, client: client, context: localStore.mainContext)
             }
             await ServerCopy.syncPlaces(app: self, client: client)
             // Fresh invites for anyone in the group who hasn't answered yet.
@@ -725,6 +728,8 @@ final class AppModel {
     /// Load the family from iCloud.
     private func refreshCloud() async {
         await cloud.refresh()
+        // Vehicles shared with chosen people ("Who can see this").
+        if cloudReady { await CarShares.sync(cloud: cloud, context: localStore.mainContext) }
         let me = cloud.myNumber ?? 0
         let sharing = defaults.object(forKey: "cloud.sharing") as? Bool ?? true
         profile = Profile(userId: me, name: cloud.myName, avatarUrl: nil, shareLocation: sharing,
@@ -1035,6 +1040,85 @@ final class AppModel {
         if usesCloud { try await cloud.deletePlace(place); places = cloud.places() + PhonePlaces.all; return }
         try await requireClient().sendNoContent("DELETE", "/api/places/\(place.id)")
         await loadPlaces()
+    }
+
+    // MARK: - Who can see a vehicle
+
+    /// Someone you can share a vehicle with, and whether it's shared with them.
+    struct VehicleViewer: Identifiable, Hashable {
+        /// Their iCloud name, or their server user number.
+        let id: String
+        let name: String
+        var on: Bool
+    }
+
+    /// Everyone you could share this vehicle with.
+    func vehicleViewers(_ car: Car) async throws -> [VehicleViewer] {
+        if isDemo {
+            return demoMembers.filter { !$0.isYou }.map {
+                VehicleViewer(id: String($0.userId), name: $0.name, on: car.sharedWith.contains(String($0.userId)))
+            }
+        }
+        if usesCloud {
+            guard cloudReady else { throw CloudError("Sign in to iCloud to share a vehicle.") }
+            return cloud.otherMembers().map { VehicleViewer(id: $0.user, name: $0.name, on: car.sharedWith.contains($0.user)) }
+        }
+        let client = try requireClient()
+        guard let vin = car.serverVIN else {
+            throw APIError(status: 0, message: "This vehicle isn't on your server yet. Try again in a minute.")
+        }
+        struct Users: Decodable { let users: [ServerPerson] }
+        async let usersCall: Users = client.get("/api/auth/users/shareable")
+        async let sharesCall: ServerShares = client.get("/api/family/vehicles/\(vin)/shares")
+        let (users, shares) = try await (usersCall, sharesCall)
+        let on = Set(shares.shares.map(\.user.id))
+        car.sharedWith = on.sorted().map(String.init)
+        return users.users.map { VehicleViewer(id: String($0.id), name: $0.displayName, on: on.contains($0.id)) }
+    }
+
+    /// Share this vehicle with someone, or stop.
+    func setVehicleViewer(_ car: Car, _ viewer: VehicleViewer, on: Bool) async throws {
+        var list = Set(car.sharedWith)
+        if on { list.insert(viewer.id) } else { list.remove(viewer.id) }
+        let context = store.mainContext
+        if isDemo {
+            car.sharedWith = list.sorted()
+            try? context.save()
+            return
+        }
+        if usesCloud {
+            try await CarShares.setPeople(car, to: list.sorted(), cloud: cloud, context: context)
+            // With a server copy, the website catches up too.
+            if serverCopy, let client {
+                await CarShares.mirrorToServer(app: self, client: client, context: context)
+            }
+            return
+        }
+        let client = try requireClient()
+        guard let vin = car.serverVIN, let userId = Int(viewer.id) else { return }
+        if on {
+            let body: [String: Any?] = ["user_id": userId, "permission": "write"]
+            do {
+                let _: ServerShare = try await client.send("POST", "/api/family/vehicles/\(vin)/shares", body: body)
+            } catch let error as APIError where error.status == 409 {
+                // Already shared.
+            }
+        } else {
+            let shares: ServerShares = try await client.get("/api/family/vehicles/\(vin)/shares")
+            for share in shares.shares where share.user.id == userId {
+                try await client.sendNoContent("DELETE", "/api/family/shares/\(share.id)")
+            }
+        }
+        car.sharedWith = list.sorted()
+        try? context.save()
+    }
+
+    /// A vehicle of yours is being deleted: stop sharing it too, so it
+    /// leaves everyone else's garage.
+    func vehicleDeleted(_ car: Car) {
+        guard !isDemo, car.shareOwner == nil, let zone = car.shareZone else { return }
+        let id = car.id
+        Task { await CarShares.deleted(id, zone: zone, cloud: cloud) }
     }
 
     func members() async throws -> [FamilyMember] {
