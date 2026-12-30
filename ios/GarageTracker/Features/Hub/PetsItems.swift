@@ -129,7 +129,7 @@ struct AddPetFlow: View {
                 .frame(width: 164, height: 164)
                 .clipShape(Circle())
             }
-            if !(app.isConnected || app.isDemo) {
+            if !(app.familyClient != nil || app.isDemo) {
                 Text("Photos stay on this phone.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
             }
@@ -328,7 +328,7 @@ struct AddPetFlow: View {
 enum PetReminders {
     @MainActor
     static func schedule(app: AppModel) {
-        guard !app.isConnected, !app.isDemo else { return }
+        guard app.familyClient == nil, !app.isDemo else { return }
         Task { @MainActor in
             let center = UNUserNotificationCenter.current()
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("pet-") }
@@ -962,7 +962,7 @@ struct TrackItemChooser: View {
     private var choices: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("How will you keep track of it?").font(.hubTitle)
-            if app.isConnected || app.isDemo {
+            if app.familyClient != nil || app.isDemo {
                 option("GPS tracker", "A small tracker with its own SIM. Its spot updates by itself, anywhere.", "antenna.radiowaves.left.and.right") {
                     mode = .gps
                     Task {

@@ -170,7 +170,7 @@ struct DrivingInsightsView: View {
                 .popover(isPresented: $calendarOpen, arrowEdge: .top) {
                     InsightsCalendar(
                         driveDays: driveDays,
-                        fullHistory: app.isConnected,
+                        fullHistory: app.familyClient != nil,
                         current: week,
                         onApply: { range, weeks in
                             customRange = range
