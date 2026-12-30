@@ -166,6 +166,12 @@ struct MapScreen: View {
                     .padding(.leading)
                     .padding(.trailing, panelExpanded ? 16 : 84)
                 }
+                if let badge = app.newBadge, !switcherOpen {
+                    NewBadgeCard(badge: badge) { withAnimation(.snappy) { app.dismissNewBadge() } }
+                        .padding(.leading)
+                        .padding(.trailing, panelExpanded ? 16 : 84)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 if app.waitingForApproval, !switcherOpen {
                     approvalBanner(
                         symbol: "hourglass",

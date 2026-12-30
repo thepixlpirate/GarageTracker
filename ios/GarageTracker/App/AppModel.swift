@@ -108,7 +108,10 @@ final class AppModel {
         }
         drive.onTripSaved = { [weak self] trip in
             guard let self else { return }
+            self.lastTripEnd = Date()
             Task { await self.upload(trip) }
+            // Worked out now, but never shown until parked a few minutes.
+            self.updateBadges()
         }
         if arguments.contains("-demo") || defaults.bool(forKey: Key.demo) {
             enterDemo()
@@ -292,6 +295,40 @@ final class AppModel {
         configureTracking()
     }
 
+    // MARK: - Badges
+
+    /// Your own badges (only you see them).
+    var badges: [BadgeProgress] = []
+    /// A badge just earned, shown once you're parked.
+    var newBadge: BadgeProgress?
+    @ObservationIgnored var lastTripEnd: Date?
+
+    func updateBadges() {
+        Badges.demo = isDemo
+        badges = Badges.update(
+            context: localStore.mainContext,
+            contacts: safety.contacts.count,
+            places: places.map(\.name)
+        )
+        showNextBadge()
+    }
+
+    /// Show the next new badge, but only when it's safe (not driving).
+    func showNextBadge() {
+        guard newBadge == nil, Badges.canShowNow(drive: drive, lastTripEnd: lastTripEnd),
+              let id = Badges.unseen.first, let progress = badges.first(where: { $0.id == id }) else { return }
+        newBadge = progress
+    }
+
+    func dismissNewBadge() {
+        if let newBadge { Badges.markSeen(newBadge.id) }
+        newBadge = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.6))
+            showNextBadge()
+        }
+    }
+
     // MARK: - Approving new phones (your own server)
 
     /// This phone signed in with a password and waits for one of your other
@@ -449,6 +486,7 @@ final class AppModel {
     // MARK: - Data
 
     func refresh() async {
+        defer { updateBadges() }
         await safety.refresh()
         if isDemo {
             live = demoLive()

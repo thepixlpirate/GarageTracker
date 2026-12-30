@@ -250,6 +250,7 @@ final class SafetyCenter {
     /// End your own SOS or crash alert.
     func imOK(_ event: SafetyEvent? = nil) async {
         guard let target = event ?? lastSent, let app else { return }
+        Badges.noteCheckIn()
         if app.isDemo {
             demoSent.removeAll { $0.id == target.id }
             lastSent = nil

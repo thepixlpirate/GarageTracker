@@ -84,7 +84,9 @@ struct DrivingInsightsView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 } else {
                     switch section {
-                    case .summary: summary
+                    case .summary:
+                        if isMe && !app.badges.isEmpty { BadgesCard(badges: app.badges) }
+                        summary
                     case .trips: tripsList
                     case .safety: safetyScores
                     }
