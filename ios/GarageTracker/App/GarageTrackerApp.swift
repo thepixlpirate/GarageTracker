@@ -228,6 +228,10 @@ struct MainTabs: View {
                 .tag(AppModel.Tab.drive)
         }
         .fontDesign(.rounded)
+        .sheet(item: $app.garageQuestion) { question in
+            GarageQuestionSheet(question: question)
+                .interactiveDismissDisabled()
+        }
         .onChange(of: garageOn, initial: true) { _, on in
             if !on, app.selectedTab == .garage { app.selectedTab = .map }
         }

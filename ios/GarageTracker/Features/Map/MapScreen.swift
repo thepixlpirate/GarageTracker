@@ -166,6 +166,11 @@ struct MapScreen: View {
                     .padding(.leading)
                     .padding(.trailing, panelExpanded ? 16 : 84)
                 }
+                if let note = app.serverInvite, !switcherOpen {
+                    ServerInviteCard(note: note)
+                        .padding(.leading)
+                        .padding(.trailing, panelExpanded ? 16 : 84)
+                }
                 if let badge = app.newBadge, !switcherOpen {
                     NewBadgeCard(badge: badge) { withAnimation(.snappy) { app.dismissNewBadge() } }
                         .padding(.leading)
@@ -1140,5 +1145,59 @@ enum AppLook {
         case "light": return false
         default: return UIScreen.main.traitCollection.userInterfaceStyle == .dark
         }
+    }
+}
+
+
+/// Someone in your iCloud group added a server: also save a copy there?
+struct ServerInviteCard: View {
+    @Environment(AppModel.self) private var app
+    let note: CloudFamily.ServerInviteNote
+    @State private var working = false
+    @State private var problem: String?
+
+    private var host: String { URL(string: note.server)?.host ?? note.server }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "server.rack").font(.rounded(16, .bold)).foregroundStyle(Color.brand)
+                    .frame(width: 34, height: 34).background(Color.brand.opacity(0.14), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(note.from.split(separator: " ").first.map(String.init) ?? note.from) added a family server")
+                        .font(.rounded(15, .bold))
+                    Text("Also save a copy of your location, drives and garage on \(host)? It adds their website and history. The app keeps working the same through iCloud either way.")
+                        .font(.rounded(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let problem { Text(problem).font(.rounded(12, .semibold)).foregroundStyle(Color.important) }
+            HStack(spacing: 10) {
+                Button { app.snoozeServerInvite(note) } label: {
+                    Text("Not now").font(.rounded(14, .bold)).frame(maxWidth: .infinity, minHeight: 40)
+                        .foregroundStyle(.primary).background(Color.chip, in: Capsule())
+                }
+                Button {
+                    Task {
+                        working = true
+                        do { try await app.acceptServerInvite(note) } catch {
+                            problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                        }
+                        working = false
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if working { ProgressView().tint(.white) }
+                        Text("Save a copy").font(.rounded(14, .bold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(.white).background(Color.brand, in: Capsule())
+                }
+                .disabled(working)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
     }
 }

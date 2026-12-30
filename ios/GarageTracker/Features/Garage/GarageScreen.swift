@@ -389,6 +389,8 @@ struct GarageScreen: View {
     /// what you log is sent there too). Only once each, so a vehicle you
     /// delete from the phone doesn't come back.
     private func importServerVehicles() async {
+        // Not until the phone-or-server question is settled.
+        guard GarageChoice.decided(app) else { return }
         let key = "garage.imported"
         var imported = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
         let context = app.store.mainContext

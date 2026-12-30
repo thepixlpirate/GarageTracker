@@ -75,6 +75,8 @@ final class SafetyCenter {
     /// A possible crash waiting for "I'm OK": when it happened.
     private(set) var crashAt: Date?
     private(set) var lastSent: SafetyEvent?
+    /// The SOS sent to the server's copy, to mark it safe there too.
+    @ObservationIgnored private var serverCopyEventId: Int?
 
     @ObservationIgnored weak var app: AppModel?
     @ObservationIgnored private var seen = Set<Int>()
@@ -223,9 +225,17 @@ final class SafetyCenter {
         if app.usesCloud {
             let first = app.cloud.myName.split(separator: " ").first.map(String.init) ?? "Someone"
             let title = kind == "crash" ? "\(first) may have been in a crash" : "\(first) needs help"
-            if let problem = await app.cloud.sendAlert(kind: kind, title: title, body: message, category: "safety", location: spot) {
-                return problem + " Text your emergency contacts or call 911."
+            let problem = await app.cloud.sendAlert(kind: kind, title: title, body: message, category: "safety", location: spot)
+            // The server's copy (its log, website and Home Assistant), if there is one.
+            if app.serverCopy, let client = app.client {
+                let mirrored: SafetyEvent? = try? await client.send(
+                    "POST", "/api/safety/sos",
+                    body: ["kind": kind, "message": message,
+                           "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
+                )
+                serverCopyEventId = mirrored?.id
             }
+            if let problem { return problem + " Text your emergency contacts or call 911." }
             await refresh()
             lastSent = events.first { $0.userId == app.cloud.myNumber && $0.kind == kind }
             return nil
@@ -259,6 +269,10 @@ final class SafetyCenter {
         }
         if app.usesCloud {
             await app.cloud.resolve(target.id)
+            if app.serverCopy, let client = app.client, let id = serverCopyEventId {
+                let _: SafetyEvent? = try? await client.send("POST", "/api/safety/events/\(id)/ok", body: [:])
+                serverCopyEventId = nil
+            }
             let first = app.cloud.myName.split(separator: " ").first.map(String.init) ?? "Someone"
             await app.cloud.sendAlert(kind: "checkin", title: "\(first) is safe", category: "safety")
             lastSent = nil

@@ -412,6 +412,11 @@ struct DrivingSettingsView: View {
                     ? "The family map and safety, plus your garage, fill-ups, service and drives. This only changes your phone, not anyone else's."
                     : "Just the family map, driving and safety. The Garage tab and vehicles on the map are hidden. Nothing is deleted, and this only changes your phone.")
             }
+            if GarageBackup.available != nil {
+                Section { GarageBackupRow() } footer: {
+                    Text("Kept for 30 days after your server's garage replaced this phone's.")
+                }
+            }
             if garageOn && !garageCars.isEmpty {
                 Section {
                     Picker("Add my drive miles to", selection: Binding(
@@ -688,6 +693,7 @@ struct OwnServerView: View {
                         }
                     }
                     .formCard()
+                    ServerModeCard()
                     Button { confirmForget = true } label: {
                         Label(forgetting ? "Disconnecting…" : "Disconnect this server", systemImage: "xmark.circle")
                             .font(.rounded(16, .semibold)).foregroundStyle(.red)
@@ -876,5 +882,83 @@ private struct FeatureToggle: View {
                 Text(flag.detail).font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+
+/// Who runs the family with a server connected: iCloud (the server keeps a
+/// copy, the usual way) or the server itself (how older setups worked).
+struct ServerModeCard: View {
+    @Environment(AppModel.self) private var app
+    @State private var confirm = false
+    @State private var working = false
+    @State private var inviting = false
+    @State private var inviteNote: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: app.serverCopy ? "icloud.fill" : "server.rack")
+                    .font(.rounded(18, .semibold)).foregroundStyle(Color.brand)
+                    .frame(width: 36, height: 36)
+                    .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(app.serverCopy ? "iCloud runs your family" : "Your server runs your family")
+                        .font(.rounded(16, .bold))
+                    Text(app.serverCopy
+                         ? "The map, places and alerts go through iCloud. Your server keeps a copy of this phone's location, drives, places and garage for the website and history."
+                         : "The map, places and alerts go through your server. Everyone has to be signed in to it to show up.")
+                        .font(.rounded(13)).foregroundStyle(.secondary)
+                }
+            }
+            if app.serverCopy && !app.cloud.otherMembers().isEmpty {
+                Button {
+                    Task {
+                        inviting = true
+                        do {
+                            let sent = try await app.inviteGroupToServer()
+                            inviteNote = sent == 0
+                                ? "Everyone has an invite already. New people in your group get one automatically."
+                                : "Sent to \(sent) \(sent == 1 ? "person" : "people"). They'll see a note in the app to tap. Anyone who doesn't still shows up in the app as usual."
+                        } catch {
+                            inviteNote = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                        }
+                        inviting = false
+                    }
+                } label: {
+                    Label(inviting ? "Sending…" : (app.invitedGroupToServer ? "Send invites again" : "Ask my iCloud group to save a copy here too"),
+                          systemImage: "person.2.badge.plus")
+                        .font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+                }
+                .disabled(inviting)
+                if let inviteNote {
+                    Text(inviteNote).font(.rounded(12)).foregroundStyle(.secondary)
+                }
+            }
+            if let problem = app.serverCopyProblem, app.serverCopy {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.rounded(12)).foregroundStyle(.secondary)
+            }
+            Button { confirm = true } label: {
+                Text(app.serverCopy ? "Let my server run the family instead" : "Use iCloud, with my server keeping a copy")
+                    .font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+            }
+            .disabled(working)
+            .confirmationDialog(app.serverCopy ? "Let your server run the family?" : "Use iCloud for the family?",
+                                isPresented: $confirm, titleVisibility: .visible) {
+                Button(app.serverCopy ? "Use my server" : "Use iCloud") {
+                    Task {
+                        working = true
+                        await app.setServerCopy(!app.serverCopy)
+                        working = false
+                    }
+                }
+            } message: {
+                Text(app.serverCopy
+                     ? "Only people signed in to your server will show on your map. People only in your iCloud group won't."
+                     : "Your map will show your iCloud group. Your server keeps getting a copy from this phone. People only on your server need to join your iCloud group to show up.")
+            }
+        }
+        .formCard()
     }
 }

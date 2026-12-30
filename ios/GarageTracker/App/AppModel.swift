@@ -18,6 +18,9 @@ final class AppModel {
     struct PairLink: Equatable {
         let server: URL
         let code: String
+        /// Join as a copy (iCloud runs the family), from a server invite sent
+        /// to someone already in an iCloud group.
+        var copy = false
     }
 
     var phase: Phase = .starting
@@ -62,14 +65,21 @@ final class AppModel {
     var isConnected: Bool { client != nil }
     /// Family features work: through iCloud, your own server, or the demo.
     var hasFamily: Bool { true }
-    /// Sharing through iCloud (no server)?
-    var usesCloud: Bool { !isDemo && client == nil }
+    /// The server keeps a copy, and iCloud runs the family (map, places,
+    /// alerts). Phones that signed in before this existed keep the server
+    /// running the family until switched in Settings.
+    private(set) var serverCopy = false
+    /// The server, when it runs the family; nil when iCloud does.
+    var familyClient: APIClient? { serverCopy ? nil : client }
+    /// The family runs through iCloud (with or without a server keeping a copy)?
+    var usesCloud: Bool { !isDemo && familyClient == nil }
 
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     private var defaults: UserDefaults { .standard }
 
     private enum Key {
         static let server = "server.url"
+        static let serverCopy = "server.copy"
         static let demo = "demo.on"
         static let deviceId = "app.deviceId"
         static let trackerId = "tracker.deviceId"
@@ -121,6 +131,7 @@ final class AppModel {
            let key = Keychain.get(Key.deviceKey) {
             serverURL = url
             client = APIClient(server: url, deviceKey: key)
+            serverCopy = defaults.bool(forKey: Key.serverCopy)
             trackerVin = defaults.string(forKey: Key.trackerVin)
             defaults.set(true, forKey: Key.onboarded)
         }
@@ -164,7 +175,8 @@ final class AppModel {
               let code = query.first(where: { $0.name == "code" })?.value, !code.isEmpty,
               let server = APIClient.normalize(serverText)
         else { return nil }
-        return PairLink(server: server, code: code)
+        let copy = query.first(where: { $0.name == "copy" })?.value == "1"
+        return PairLink(server: server, code: code, copy: copy)
     }
 
     func open(_ url: URL) {
@@ -244,21 +256,28 @@ final class AppModel {
         return url
     }
 
-    func signIn(server: URL, username: String, password: String) async throws {
+    /// Typing in a server: it keeps a copy, and iCloud runs the family.
+    func signIn(server: URL, username: String, password: String, copy: Bool = true) async throws {
         let client = APIClient(server: server, deviceKey: nil)
         let signed = try await client.login(username: username, password: password, deviceName: deviceName)
-        await finishSignIn(server: server, client: client, signed: signed)
+        await finishSignIn(server: server, client: client, signed: signed, copy: copy)
     }
 
+    /// A link or QR code. It keeps a copy when it says so ("copy=1", sent to
+    /// people already in an iCloud group) or when this phone is already in an
+    /// iCloud group; otherwise (a family run on the server) the server runs it.
     func pair(_ link: PairLink) async throws {
         _ = try await check(serverText: link.server.absoluteString)
+        let inCloudGroup = !isDemo && !cloud.circles().isEmpty
         let client = APIClient(server: link.server, deviceKey: nil)
         let signed = try await client.pair(code: link.code, deviceName: deviceName)
-        await finishSignIn(server: link.server, client: client, signed: signed)
+        await finishSignIn(server: link.server, client: client, signed: signed, copy: link.copy || inCloudGroup)
     }
 
-    private func finishSignIn(server: URL, client: APIClient, signed: SignedIn) async {
+    private func finishSignIn(server: URL, client: APIClient, signed: SignedIn, copy: Bool) async {
         Keychain.set(signed.deviceKey, for: Key.deviceKey)
+        defaults.set(copy, forKey: Key.serverCopy)
+        serverCopy = copy
         defaults.set(server.absoluteString, forKey: Key.server)
         defaults.set(signed.deviceId, forKey: Key.deviceId)
         defaults.set(false, forKey: Key.demo)
@@ -405,12 +424,13 @@ final class AppModel {
         tracking.reset()
         Keychain.set(nil, for: Key.deviceKey)
         Keychain.set(nil, for: Key.trackerIdentifier)
-        for key in [Key.server, Key.demo, Key.deviceId, Key.trackerId, Key.trackerVin] {
+        for key in [Key.server, Key.serverCopy, Key.demo, Key.deviceId, Key.trackerId, Key.trackerVin] {
             defaults.removeObject(forKey: key)
         }
         let wasDemo = isDemo
         if wasDemo { leaveDemo() }
         client = nil
+        serverCopy = false
         serverURL = nil
         profile = nil
         vehicles = []
@@ -437,10 +457,11 @@ final class AppModel {
         if deviceId > 0 { try? await client.sendNoContent("DELETE", "/api/app/devices/\(deviceId)") }
         Keychain.set(nil, for: Key.deviceKey)
         Keychain.set(nil, for: Key.trackerIdentifier)
-        for key in [Key.server, Key.deviceId, Key.trackerId, Key.trackerVin] {
+        for key in [Key.server, Key.serverCopy, Key.deviceId, Key.trackerId, Key.trackerVin] {
             defaults.removeObject(forKey: key)
         }
         self.client = nil
+        serverCopy = false
         serverURL = nil
         vehicles = []
         live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
@@ -458,7 +479,7 @@ final class AppModel {
     /// settings and the map icon. Also disconnects from a family server.
     /// (Apple requires apps to offer this.)
     func eraseEverything() async {
-        if !isConnected && !isDemo { await cloud.eraseMine() }
+        if (!isConnected || serverCopy) && !isDemo { await cloud.eraseMine() }
         if isConnected || isDemo { await signOut() }
         MyMapIcon.remove()
         myMapIcon = nil
@@ -498,6 +519,12 @@ final class AppModel {
             await refreshCloud()
             return
         }
+        if serverCopy {
+            // iCloud runs the family; the server just gets this phone's copy.
+            await refreshCloud()
+            await refreshServerCopy(client)
+            return
+        }
         do {
             async let liveCall: LiveResponse = client.get("/api/tracking/live")
             async let garageCall: Dashboard = client.get("/api/dashboard")
@@ -511,6 +538,12 @@ final class AppModel {
                 waitingForApproval = false
                 await ensureTracker(client)
             }
+            // Places saved on this phone before the server was there move up now.
+            for local in PhonePlaces.all {
+                let up: [String: Any?] = ["name": local.name, "latitude": local.latitude, "longitude": local.longitude,
+                                          "radius_m": local.radiusM, "notify": local.notify]
+                if (try? await client.send("POST", "/api/places", body: up) as Place) != nil { PhonePlaces.remove(local) }
+            }
             if let saved: [Place] = try? await client.get("/api/places") { places = saved }
             // Older servers don't have this; it just stays empty.
             phonesWaiting = ((try? await client.get("/api/app/devices/waiting")) as [WaitingPhone]?)?
@@ -521,7 +554,11 @@ final class AppModel {
             saveOffline()
             tracking.flush()
             await uploadPendingTrips()
-            await GarageSync.run(client: client, context: localStore.mainContext)
+            await GarageChoice.check(app: self, client: client)
+            if GarageChoice.decided(self) {
+                await GarageSync.run(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+            }
         } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
             waitingForApproval = true
             refreshError = nil
@@ -532,6 +569,114 @@ final class AppModel {
             if live.people.isEmpty { restoreOffline() }
             offlineSince = offlineSince ?? lastRefresh ?? savedOfflineDate
         }
+    }
+
+    // MARK: - Server copy
+
+    /// Something wrong with the server copy (the app keeps working through iCloud).
+    var serverCopyProblem: String?
+    /// Phone garage or server garage? Asked once per server.
+    var garageQuestion: GarageQuestion?
+
+    /// Send this phone's copy to the server, and pick up what changed there.
+    /// Never touches the map: that comes from iCloud.
+    private func refreshServerCopy(_ client: APIClient) async {
+        do {
+            let garage: Dashboard = try await client.get("/api/dashboard")
+            vehicles = garage.vehicles
+            if waitingForApproval {
+                waitingForApproval = false
+                await ensureTracker(client)
+            }
+            phonesWaiting = ((try? await client.get("/api/app/devices/waiting")) as [WaitingPhone]?)?
+                .filter { $0.id != defaults.integer(forKey: Key.deviceId) } ?? []
+            serverCopyProblem = nil
+            tracking.flush()
+            await uploadPendingTrips()
+            await GarageChoice.check(app: self, client: client)
+            if GarageChoice.decided(self) {
+                await GarageSync.run(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+            }
+            await ServerCopy.syncPlaces(app: self, client: client)
+            // Fresh invites for anyone in the group who hasn't answered yet.
+            if invitedGroupToServer { _ = try? await inviteGroupToServer() }
+        } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
+            waitingForApproval = true
+        } catch let error as APIError where error.status == 401 {
+            serverCopyProblem = "This phone was signed out of your server. Sign in again in Settings."
+        } catch {
+            serverCopyProblem = "Your server can't be reached right now. Everything keeps working through iCloud, and the copy catches up later."
+        }
+    }
+
+    // MARK: - Inviting the iCloud group to the server
+
+    private static let invitedKey = "serverCopy.invited"
+    /// You've asked your iCloud group to also save a copy on your server.
+    var invitedGroupToServer: Bool { defaults.bool(forKey: Self.invitedKey) }
+
+    /// Leave each person in your iCloud group a one-tap invite to also save a
+    /// copy on your server. Invites last two days; fresh ones are left again
+    /// for anyone who hasn't answered (and anyone new in the group).
+    @discardableResult
+    func inviteGroupToServer() async throws -> Int {
+        guard let client, let serverURL, serverCopy else {
+            throw APIError(status: 0, message: "Connect your server first, in Settings.")
+        }
+        defaults.set(true, forKey: Self.invitedKey)
+        var sent = 0
+        for member in cloud.otherMembers() {
+            let state = cloud.serverInviteState(for: member.user)
+            if state?.done == true || state?.fresh == true { continue }
+            var body: [String: Any?] = [:]
+            if let id = state?.serverUserId { body["user_id"] = id } else { body["name"] = member.name }
+            let invite: Invite = try await client.send("POST", "/api/app/invite", body: body)
+            await cloud.postServerInvite(for: member.user, server: serverURL.absoluteString, code: invite.code,
+                                         serverUserId: invite.userId, expires: Date().addingTimeInterval(TimeInterval(invite.expiresIn)))
+            sent += 1
+        }
+        return sent
+    }
+
+    /// An invite someone in your iCloud group left you, to also save a copy on their server.
+    var serverInvite: CloudFamily.ServerInviteNote? {
+        guard !isDemo, client == nil else { return nil }
+        _ = lastRefresh // Read again after each refresh.
+        return cloud.serverInvites().first { note in
+            note.expires > Date() && (defaults.object(forKey: "serverInvite.snooze.\(note.id)") as? Date ?? .distantPast) < Date()
+        }
+    }
+
+    func acceptServerInvite(_ note: CloudFamily.ServerInviteNote) async throws {
+        guard let server = APIClient.normalize(note.server) else {
+            throw APIError(status: 0, message: "That invite's server address doesn't look right.")
+        }
+        try await pair(PairLink(server: server, code: note.code, copy: true))
+        await cloud.markServerInviteDone()
+        phase = .ready
+        await refresh()
+    }
+
+    func snoozeServerInvite(_ note: CloudFamily.ServerInviteNote) {
+        defaults.set(Date().addingTimeInterval(7 * 86_400), forKey: "serverInvite.snooze.\(note.id)")
+        lastRefresh = Date()
+    }
+
+    /// The group's places again, after the server copy changed some.
+    func reloadCloudPlaces() { places = cloud.places() + PhonePlaces.all }
+
+    /// iCloud is signed in and can hold the group's places.
+    var cloudReady: Bool { CloudFamily.isEntitled && cloud.available }
+
+    /// Switch who runs the family: iCloud (the server keeps a copy) or the server.
+    func setServerCopy(_ on: Bool) async {
+        defaults.set(on, forKey: Key.serverCopy)
+        serverCopy = on
+        live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+        places = []
+        configureTracking()
+        await refresh()
     }
 
     // MARK: - Offline
@@ -612,7 +757,15 @@ final class AppModel {
             offlineSince = offlineSince ?? savedOfflineDate
         } else {
             live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: fresh)
-            places = cloud.places()
+            // Places saved on this phone before iCloud was there move up now.
+            if cloudReady, !PhonePlaces.all.isEmpty {
+                for local in PhonePlaces.all {
+                    var up = local
+                    up.id = 0
+                    if (try? await cloud.savePlace(up)) != nil { PhonePlaces.remove(local) }
+                }
+            }
+            places = cloud.places() + PhonePlaces.all
             offlineSince = cloud.lastError == nil ? nil : offlineSince
             if cloud.lastError == nil { saveOffline() }
         }
@@ -669,6 +822,9 @@ final class AppModel {
             if let spot = CLLocationManager().location {
                 await cloud.publish(spot, force: true, sharing: profile?.shareLocation ?? true)
             }
+            if serverCopy, let client {
+                let _: Profile? = try? await client.send("PUT", "/api/profile/me/name", body: ["display_name": clean])
+            }
             return
         }
         guard let client else { return }
@@ -684,6 +840,9 @@ final class AppModel {
             defaults.set(on, forKey: "cloud.sharing")
             profile?.shareLocation = on
             if let spot = CLLocationManager().location { await cloud.publish(spot, force: true, sharing: on) }
+            if serverCopy, let client {
+                let _: Profile? = try? await client.send("PUT", "/api/profile/me/sharing", body: ["share_location": on])
+            }
             return
         }
         guard let client else { return }
@@ -715,9 +874,11 @@ final class AppModel {
             let distance = Units.miles ? String(format: "%.1f mi", trip.distanceKm / 1.609344) : String(format: "%.1f km", trip.distanceKm)
             await cloud.sendAlert(kind: "drive", title: "\(first) finished a drive", body: "\(distance) · score \(trip.score)", category: "drives")
             trip.uploaded = true
-            return
+            if !serverCopy { return }
         }
-        guard let client, !isDemo, !trip.uploaded, let end = trip.end else { return }
+        // To the server: the family's server, or its copy.
+        guard let client, !isDemo, let end = trip.end else { return }
+        if serverCopy ? ServerCopy.sentTrips.contains(trip.id.uuidString) : trip.uploaded { return }
         let iso = ISO8601DateFormatter()
         let body: [String: Any?] = [
             "client_id": trip.id.uuidString,
@@ -735,6 +896,7 @@ final class AppModel {
         do {
             try await client.sendNoContent("POST", "/api/driving/trips", body: body)
             trip.uploaded = true
+            if serverCopy { ServerCopy.markSent(trip.id.uuidString) }
             try? localStore.mainContext.save()
         } catch {
             // Tried again on the next refresh.
@@ -742,14 +904,16 @@ final class AppModel {
     }
 
     private func uploadPendingTrips() async {
-        let pending = (try? localStore.mainContext.fetch(FetchDescriptor<Trip>()))?.filter { !$0.uploaded && $0.end != nil } ?? []
+        let sent = ServerCopy.sentTrips
+        let pending = (try? localStore.mainContext.fetch(FetchDescriptor<Trip>()))?
+            .filter { $0.end != nil && (serverCopy ? !sent.contains($0.id.uuidString) : !$0.uploaded) } ?? []
         for trip in pending.prefix(20) { await upload(trip) }
     }
 
     /// A family member's driving report from the server.
     func drivingReport(userId: Int?) async -> DrivingReport? {
         if isDemo { return DrivingReport.demo }
-        guard let client else { return nil }
+        guard let client = familyClient else { return nil }
         let path = userId.map { "/api/driving/report?user_id=\($0)" } ?? "/api/driving/report"
         return try? await client.get(path)
     }
@@ -781,7 +945,7 @@ final class AppModel {
             ]
             return HistoryDay(points: points, stops: stops)
         }
-        guard let client else { return nil }
+        guard let client = familyClient else { return nil }
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
         let offset = -TimeZone.current.secondsFromGMT(for: date) / 60
@@ -815,14 +979,21 @@ final class AppModel {
         ].filter { !demoRemoved.contains($0.userId) }
     }
 
+    /// The server itself, running the family or keeping a copy (guest links
+    /// work either way, since the server has this phone's spot).
+    private func requireServer() throws -> APIClient {
+        guard let client else { throw APIError(status: 0, message: "Connect your server first, in Settings.") }
+        return client
+    }
+
     private func requireClient() throws -> APIClient {
-        guard let client else { throw APIError(status: 0, message: "Sign in to your family first, in Settings.") }
+        guard let client = familyClient else { throw APIError(status: 0, message: "Sign in to your family first, in Settings.") }
         return client
     }
 
     func loadPlaces() async {
         if isDemo { if places.isEmpty { places = demoPlaces }; return }
-        guard let client else { places = []; return }
+        guard let client = familyClient else { places = cloud.places() + PhonePlaces.all; return }
         if let saved: [Place] = try? await client.get("/api/places") { places = saved }
     }
 
@@ -833,7 +1004,13 @@ final class AppModel {
             else if let i = places.firstIndex(where: { $0.id == place.id }) { places[i] = copy }
             return
         }
-        if usesCloud { try await cloud.savePlace(place); places = cloud.places(); return }
+        if place.id < 0 || (usesCloud && !cloudReady) {
+            // No iCloud yet: keep it on this phone; it moves up once there is.
+            PhonePlaces.save(place)
+            places = (usesCloud ? cloud.places() : places.filter { $0.id >= 0 }) + PhonePlaces.all
+            return
+        }
+        if usesCloud { try await cloud.savePlace(place); places = cloud.places() + PhonePlaces.all; return }
         let client = try requireClient()
         let body: [String: Any?] = [
             "name": place.name, "latitude": place.latitude, "longitude": place.longitude,
@@ -850,7 +1027,12 @@ final class AppModel {
 
     func deletePlace(_ place: Place) async throws {
         if isDemo { places.removeAll { $0.id == place.id }; return }
-        if usesCloud { try await cloud.deletePlace(place); places = cloud.places(); return }
+        if place.id < 0 {
+            PhonePlaces.remove(place)
+            places.removeAll { $0.id == place.id }
+            return
+        }
+        if usesCloud { try await cloud.deletePlace(place); places = cloud.places() + PhonePlaces.all; return }
         try await requireClient().sendNoContent("DELETE", "/api/places/\(place.id)")
         await loadPlaces()
     }
@@ -886,7 +1068,7 @@ final class AppModel {
     /// The people you picked to get one kind of your alerts (empty = everyone).
     func alertPicks(_ category: String) async -> [Int] {
         if isDemo { return AlertPicks.picks(for: "demo.\(category)") }
-        if let client, let got: PicksOut = try? await client.get("/api/alerts/recipients") {
+        if let client = familyClient, let got: PicksOut = try? await client.get("/api/alerts/recipients") {
             let ids = got.picks[category] ?? []
             AlertPicks.set(ids, for: category)
             return ids
@@ -897,7 +1079,7 @@ final class AppModel {
     func saveAlertPicks(_ ids: [Int], for category: String) async throws {
         if isDemo { AlertPicks.set(ids, for: "demo.\(category)"); return }
         AlertPicks.set(ids, for: category)
-        if let client {
+        if let client = familyClient {
             let _: PicksOut = try await client.send("PUT", "/api/alerts/recipients", body: ["picks": [category: ids]])
         }
     }
@@ -1087,7 +1269,7 @@ final class AppModel {
             items = demoItems
             return
         }
-        guard let client else { return }
+        guard let client = familyClient else { return }
         if let found: [Pet] = try? await client.get("/api/pets") { pets = found }
         if let found: [TrackedItem] = try? await client.get("/api/items") { items = found }
     }
@@ -1298,13 +1480,13 @@ final class AppModel {
 
     func familyWeek(weeksAgo: Int) async -> FamilyWeek? {
         if isDemo { return DemoData.familyWeek(weeksAgo: weeksAgo) }
-        guard let client else { return nil }
+        guard let client = familyClient else { return nil }
         return try? await client.get("/api/driving/family?weeks_ago=\(weeksAgo)")
     }
 
     func placeSuggestions() async -> [PlaceSuggestion] {
         if isDemo { return [PlaceSuggestion(latitude: 39.7860, longitude: -86.1450, days: 5, names: ["Sam Rivera"])] }
-        guard let client else { return localPlaceSuggestions() }
+        guard let client = familyClient else { return localPlaceSuggestions() }
         return (try? await client.get("/api/places/suggestions")) ?? []
     }
 
@@ -1407,12 +1589,12 @@ final class AppModel {
                 LocationViewer(userId: 3, name: "Jordan Rivera", avatarUrl: nil, lastAt: Date().addingTimeInterval(-7_200), times: 1),
             ]
         }
-        return try await requireClient().get("/api/privacy/views?days=\(days)")
+        return try await requireServer().get("/api/privacy/views?days=\(days)")
     }
 
     func guestLinks() async throws -> [GuestLink] {
         if isDemo { return demoLinks.filter { $0.expiresAt > Date() } }
-        return try await requireClient().get("/api/privacy/links")
+        return try await requireServer().get("/api/privacy/links")
     }
 
     /// Make a guest link; returns it with the full web address to send.
@@ -1422,7 +1604,7 @@ final class AppModel {
             demoLinks.append(link)
             return (link, URL(string: "https://garage.example.com/share/demo")!)
         }
-        let link: GuestLink = try await requireClient().send("POST", "/api/privacy/links", body: ["hours": hours, "label": label])
+        let link: GuestLink = try await requireServer().send("POST", "/api/privacy/links", body: ["hours": hours, "label": label])
         guard let path = link.path, let server = serverURL,
               let url = URL(string: path, relativeTo: server)?.absoluteURL else {
             throw APIError(status: 0, message: "The server didn't send a link.")
@@ -1432,7 +1614,7 @@ final class AppModel {
 
     func stopGuestLink(_ link: GuestLink) async throws {
         if isDemo { demoLinks.removeAll { $0.id == link.id }; return }
-        try await requireClient().sendNoContent("DELETE", "/api/privacy/links/\(link.id)")
+        try await requireServer().sendNoContent("DELETE", "/api/privacy/links/\(link.id)")
     }
 
     // MARK: - Arrival and curfew alerts
@@ -1478,7 +1660,7 @@ final class AppModel {
                            sharing: c.sharing, endsAt: c.endsAt)
             }
         }
-        guard let client else { return cloud.circles() }
+        guard let client = familyClient else { return cloud.circles() }
         return (try? await client.get("/api/circles")) ?? []
     }
 
@@ -1490,7 +1672,8 @@ final class AppModel {
         }
         myMapIcon = UIImage(data: png)
         if let client, !isDemo {
-            profile = try await client.upload("/api/profile/me/marker-image", file: png, filename: "map-icon.png", mime: "image/png")
+            let saved: Profile = try await client.upload("/api/profile/me/marker-image", file: png, filename: "map-icon.png", mime: "image/png")
+            if !serverCopy { profile = saved }
         }
     }
 
@@ -1501,7 +1684,8 @@ final class AppModel {
         }
         myPhoto = UIImage(data: jpeg)
         if let client, !isDemo {
-            profile = try await client.upload("/api/profile/me/avatar", file: jpeg, filename: "photo.jpg", mime: "image/jpeg")
+            let saved: Profile = try await client.upload("/api/profile/me/avatar", file: jpeg, filename: "photo.jpg", mime: "image/jpeg")
+            if !serverCopy { profile = saved }
         }
     }
 
@@ -1509,23 +1693,26 @@ final class AppModel {
         MyPhoto.remove()
         myPhoto = nil
         if let client, !isDemo {
-            profile = try? await client.send("DELETE", "/api/profile/me/avatar", body: [:])
+            let saved: Profile? = try? await client.send("DELETE", "/api/profile/me/avatar", body: [:])
+            if !serverCopy, let saved { profile = saved }
         }
     }
 
     /// How you look on the map, for your family server.
     func setMarker(style: String, icon: String, color: String?) async throws {
         guard let client, !isDemo else { return }
-        profile = try await client.send("PUT", "/api/profile/me/marker", body: [
+        let saved: Profile = try await client.send("PUT", "/api/profile/me/marker", body: [
             "marker_style": style, "marker_icon": icon, "marker_color": color,
         ])
+        if !serverCopy { profile = saved }
     }
 
     func removeMyMapIcon() async {
         MyMapIcon.remove()
         myMapIcon = nil
         if let client, !isDemo {
-            profile = try? await client.send("DELETE", "/api/profile/me/marker-image", body: [:])
+            let saved: Profile? = try? await client.send("DELETE", "/api/profile/me/marker-image", body: [:])
+            if !serverCopy, let saved { profile = saved }
         }
     }
 
