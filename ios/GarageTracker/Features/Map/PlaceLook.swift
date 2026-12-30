@@ -286,6 +286,12 @@ struct PlaceLookPicker: View {
                     .padding(16)
                 }
                 .frame(maxHeight: mapOpen ? 290 : .infinity)
+                // With the map big, swiping up on the pictures opens them back up.
+                .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { drag in
+                    if mapOpen && drag.translation.height < -40 && abs(drag.translation.height) > abs(drag.translation.width) {
+                        setMapOpen(false)
+                    }
+                }, including: mapOpen ? .all : .subviews)
                 .onChange(of: mapOpen) { _, open in
                     // Skip past the title, so the two rows are both pictures.
                     if open && titleShowing { withAnimation(.snappy) { scroller.scrollTo("looks", anchor: .top) } }

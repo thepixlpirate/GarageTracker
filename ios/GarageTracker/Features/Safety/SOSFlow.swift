@@ -35,6 +35,9 @@ struct SOSFlowView: View {
     private var safety: SafetyCenter { app.safety }
     /// Light or dark, as the app is set (Settings › Appearance).
     static var phoneScheme: ColorScheme { AppLook.isDark ? .dark : .light }
+    /// The countdown's soft pink-white page in light mode, and its dark ink.
+    static let lightPage = Color(red: 1, green: 0.965, blue: 0.96)
+    static let lightInk = Color(red: 0.17, green: 0.06, blue: 0.05)
 
     private var family: [Driver] { app.peopleOnMap.map(\.driver).filter { $0.userId != app.profile?.userId } }
     private var reach: Int { (app.hasFamily ? family.count : 0) + safety.contacts.count }
@@ -64,10 +67,10 @@ struct SOSFlowView: View {
             case .sent: sentView
             }
         }
-        .background((stage == .counting ? Color.black : Color.hubBackground).ignoresSafeArea())
+        .background((stage == .counting ? (Self.phoneScheme == .dark ? Color.black : Self.lightPage) : Color.hubBackground).ignoresSafeArea())
         // Dark only while counting down. Going back sets the phone's own look
         // again (leaving it unset kept the page stuck in dark).
-        .preferredColorScheme(stage == .counting ? .dark : Self.phoneScheme)
+        .preferredColorScheme(Self.phoneScheme)
         .fontDesign(.rounded)
         .interactiveDismissDisabled(stage == .counting)
         .sheet(isPresented: $showInfo) { SOSIntroView() }
@@ -171,8 +174,11 @@ struct SOSFlowView: View {
     // MARK: Countdown
 
     private var countdownView: some View {
-        VStack(spacing: 0) {
-            HazardStripes().frame(height: 10)
+        let dark = Self.phoneScheme == .dark
+        let ink: Color = dark ? .white : Self.lightInk
+        let bar: Color = dark ? Color(white: 0.07) : .white
+        return VStack(spacing: 0) {
+            HazardStripes(light: !dark).frame(height: 10)
             // Header
             ZStack {
                 HStack {
@@ -193,25 +199,26 @@ struct SOSFlowView: View {
                     HStack(spacing: 7) {
                         Image(systemName: "light.beacon.max.fill").foregroundStyle(Color.red)
                         Text("EMERGENCY SOS").font(.rounded(22, .heavy))
-                            .shadow(color: .red.opacity(0.8), radius: 8)
+                            .foregroundStyle(dark ? Color.white : Color(red: 0.79, green: 0.19, blue: 0.16))
+                            .shadow(color: .red.opacity(dark ? 0.8 : 0.15), radius: 8)
                     }
                     HStack(spacing: 4) {
                         Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green).font(.rounded(10))
                         Text("GPS Location Sharing Active • \(groupName ?? "Family") Alert")
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .font(.rounded(11)).foregroundStyle(.white.opacity(0.65))
+                    .font(.rounded(11)).foregroundStyle(ink.opacity(0.65))
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(ink)
             .padding(.horizontal, 8).padding(.vertical, 8)
-            .background(Color(white: 0.07))
-            .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
+            .background(bar)
+            .overlay(alignment: .bottom) { Rectangle().fill(dark ? Color.white.opacity(0.08) : Color.red.opacity(0.15)).frame(height: 1) }
 
             VStack(spacing: 22) {
                     Text(practice ? "PRACTICE SOS IN" : "SENDING SOS IN")
-                        .font(.rounded(24, .bold)).foregroundStyle(.white)
-                    SOSDial(left: left, total: 10)
+                        .font(.rounded(24, .bold)).foregroundStyle(ink)
+                    SOSDial(left: left, total: 10, light: !dark)
                         .frame(width: 270, height: 270)
                     recipients
             }
@@ -220,7 +227,7 @@ struct SOSFlowView: View {
                 // Faint rings behind; in the background so they never widen the page.
                 ZStack {
                     ForEach(0..<4) { i in
-                        Circle().stroke(Color.red.opacity(0.18 - Double(i) * 0.035), lineWidth: 1)
+                        Circle().stroke(Color.red.opacity((dark ? 0.18 : 0.14) - Double(i) * 0.03), lineWidth: 1)
                             .frame(width: 300 + CGFloat(i) * 90, height: 300 + CGFloat(i) * 90)
                             .scaleEffect(pulse ? 1.03 : 0.98)
                     }
@@ -241,7 +248,7 @@ struct SOSFlowView: View {
                             in: Capsule()
                         )
                         .overlay(Capsule().stroke(Color(red: 1, green: 0.55, blue: 0.5), lineWidth: 1.5))
-                        .shadow(color: .red.opacity(0.7), radius: 16)
+                        .shadow(color: .red.opacity(dark ? 0.7 : 0.3), radius: dark ? 16 : 10)
                 }
                 SlideToCancel {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .ready }
@@ -255,22 +262,25 @@ struct SOSFlowView: View {
                     Image(systemName: "mappin").foregroundStyle(.red)
                     Text(spotLine ?? "Finding your location…").lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .font(.rounded(12, .semibold)).foregroundStyle(.white)
+                .font(.rounded(12, .semibold)).foregroundStyle(ink)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity)
-            .background(Color(white: 0.07))
-            HazardStripes().frame(height: 10)
+            .background(bar)
+            .overlay(alignment: .top) { if !dark { Rectangle().fill(Color.red.opacity(0.15)).frame(height: 1) } }
+            HazardStripes(light: !dark).frame(height: 10)
         }
         .background {
-            RadialGradient(colors: [Color(red: 0.35, green: 0.03, blue: 0.03), .black], center: .center, startRadius: 20, endRadius: 420)
+            RadialGradient(colors: dark ? [Color(red: 0.35, green: 0.03, blue: 0.03), .black]
+                                        : [Color(red: 1, green: 0.88, blue: 0.87), Self.lightPage],
+                           center: .center, startRadius: 20, endRadius: 420)
                 .ignoresSafeArea()
         }
         .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse.toggle() } }
     }
 
     private var recipients: some View {
-        recipientsCard(onDark: true, title: "Your location & live status will be sent to\(app.hasFamily && !family.isEmpty ? " your group" : "").", footer: alertLine)
+        recipientsCard(onDark: Self.phoneScheme == .dark, title: "Your location & live status will be sent to\(app.hasFamily && !family.isEmpty ? " your group" : "").", footer: alertLine)
     }
 
     /// Who the SOS goes to, as name chips on a glass card. Used before
@@ -324,7 +334,7 @@ struct SOSFlowView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(onDark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(.ultraThinMaterial),
+        .background(onDark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(Color.white.opacity(0.75)),
                     in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(glass.opacity(0.14), lineWidth: 1))
         .padding(.horizontal, 22)
@@ -498,6 +508,8 @@ struct SlideToCancel: View {
 struct SOSDial: View {
     let left: Int
     let total: Int
+    /// Light mode: a white face, pale used-up sections and dark numbers.
+    var light = false
 
     private let red = Color(red: 1, green: 0.27, blue: 0.25)
 
@@ -509,16 +521,18 @@ struct SOSDial: View {
             ZStack {
                 // The face.
                 Circle()
-                    .fill(RadialGradient(colors: [Color(red: 0.42, green: 0.04, blue: 0.04), Color(red: 0.12, green: 0.01, blue: 0.01)],
+                    .fill(RadialGradient(colors: light ? [Color(red: 1, green: 0.95, blue: 0.94), .white]
+                                                       : [Color(red: 0.42, green: 0.04, blue: 0.04), Color(red: 0.12, green: 0.01, blue: 0.01)],
                                          center: .center, startRadius: 10, endRadius: dial / 2))
                     .frame(width: dial, height: dial)
                 // Outer ring with fine ticks.
                 Circle().stroke(red.opacity(0.9), lineWidth: 2)
                     .frame(width: dial, height: dial)
-                    .shadow(color: .red, radius: 10)
+                    .shadow(color: .red.opacity(light ? 0.25 : 1), radius: 10)
                 ForEach(0..<60, id: \.self) { i in
                     Rectangle()
-                        .fill(.white.opacity(i % 6 == 0 ? 0.7 : 0.35))
+                        .fill(light ? Color(red: 0.79, green: 0.19, blue: 0.16).opacity(i % 6 == 0 ? 0.9 : 0.4)
+                                    : Color.white.opacity(i % 6 == 0 ? 0.7 : 0.35))
                         .frame(width: i % 6 == 0 ? 2 : 1, height: i % 6 == 0 ? 9 : 5)
                         .offset(y: -dial / 2 + 8)
                         .rotationEffect(.degrees(Double(i) * 6))
@@ -532,11 +546,11 @@ struct SOSDial: View {
                     Circle()
                         .trim(from: start + gap, to: start + 1 / Double(sections) - gap)
                         .stroke(on ? AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.42), red], startPoint: .top, endPoint: .bottom))
-                                   : AnyShapeStyle(Color.red.opacity(0.14)),
+                                   : AnyShapeStyle(light ? Color(red: 0.97, green: 0.85, blue: 0.84) : Color.red.opacity(0.14)),
                                 style: StrokeStyle(lineWidth: 22, lineCap: .butt))
                         .rotationEffect(.degrees(-90))
                         .frame(width: ring, height: ring)
-                        .shadow(color: on ? .red.opacity(0.8) : .clear, radius: 8)
+                        .shadow(color: on ? .red.opacity(light ? 0.3 : 0.8) : .clear, radius: light ? 4 : 8)
                 }
                 .animation(.easeInOut(duration: 0.45), value: left)
                 // Thin inner ring.
@@ -551,20 +565,26 @@ struct SOSDial: View {
                     let r = dial / 2 + 18
                     Text("\(n)")
                         .font(.rounded(12, .medium))
-                        .foregroundStyle(.white.opacity(n <= left ? 0.6 : 0.25))
+                        .foregroundStyle((light ? Color(red: 0.54, green: 0.29, blue: 0.27) : .white).opacity(n <= left ? (light ? 1 : 0.6) : 0.3))
                         .offset(x: CGFloat(sin(angle)) * r, y: -CGFloat(cos(angle)) * r)
                 }
                 VStack(spacing: 0) {
                     Text("\(left)")
                         .font(.rounded(dial * 0.42, .heavy))
-                        .foregroundStyle(.white)
-                        .shadow(color: .red.opacity(0.9), radius: 14)
-                        .contentTransition(.numericText(countsDown: true))
-                        .animation(.spring(response: 0.35, dampingFraction: 0.6), value: left)
+                        .foregroundStyle(light ? SOSFlowView.lightInk : .white)
+                        .shadow(color: .red.opacity(light ? 0.15 : 0.9), radius: light ? 4 : 14)
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        // Swap the number cleanly (the old one used to smear into the new one).
+                        .contentTransition(.identity)
+                        .id(left)
+                        .transition(.asymmetric(insertion: .scale(scale: 1.25).combined(with: .opacity), removal: .identity))
                     Text(left == 1 ? "SECOND" : "SECONDS")
-                        .font(.rounded(17, .bold)).foregroundStyle(Color(red: 1, green: 0.4, blue: 0.38))
+                        .font(.rounded(17, .bold))
+                        .foregroundStyle(light ? Color(red: 0.85, green: 0.23, blue: 0.2) : Color(red: 1, green: 0.4, blue: 0.38))
                         .offset(y: -6)
                 }
+                .animation(.spring(response: 0.35, dampingFraction: 0.7), value: left)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -575,9 +595,11 @@ struct SOSDial: View {
 
 /// Red and black warning stripes.
 struct HazardStripes: View {
+    /// Red on white in light mode, red on black in dark.
+    var light = false
     var body: some View {
         Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(light ? .white : .black))
             let w: CGFloat = 14
             var x: CGFloat = -size.height
             while x < size.width + size.height {
