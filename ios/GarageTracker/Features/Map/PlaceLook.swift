@@ -246,6 +246,9 @@ struct PlaceLookPicker: View {
     /// Tapping the map makes it big (and movable) and leaves two rows of looks.
     @State private var mapOpen = false
     @State private var camera: MapCameraPosition = .automatic
+    /// Pinching the big map zooms the picture, not the map.
+    @State private var zoom: CGFloat = 1
+    @State private var pinchStart: CGFloat = 1
     @State private var titleShowing = true
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photo: UIImage?
@@ -332,28 +335,37 @@ struct PlaceLookPicker: View {
         guard open != mapOpen else { return }
         withAnimation(.snappy) {
             mapOpen = open
-            // Back to the place, in case the map was moved.
-            if !open { camera = .region(startRegion) }
+            if !open { zoom = 1; pinchStart = 1 }
         }
     }
 
-    /// The place with the look on it. Small: tap to make it big. Big: move and zoom.
+    /// The place with the look on it. The map itself stays still, like a
+    /// picture. Small: tap to make it big. Big: pinch to zoom the look, double
+    /// tap to put it back.
     private var placeMap: some View {
-        Map(position: $camera, interactionModes: [.pan, .zoom]) {
-            // A new marker per look, so the map always redraws it.
-            ForEach(["\(choice)-\(photo?.hash ?? 0)"], id: \.self) { _ in
-                Annotation("", coordinate: place.coordinate, anchor: .center) {
-                    preview.allowsHitTesting(false)
-                }
+        Map(position: $camera, interactionModes: []) {}
+            .mapStyle(.standard(pointsOfInterest: .excludingAll)).mapAppearance()
+            .allowsHitTesting(false)
+            .overlay {
+                preview
+                    .id("\(choice)-\(photo?.hash ?? 0)")
+                    .scaleEffect(zoom)
+                    .allowsHitTesting(false)
             }
-        }
-        .allowsHitTesting(mapOpen)
-        .overlay {
-            if !mapOpen {
+            .clipped()
+            .overlay {
                 Color.clear.contentShape(Rectangle())
-                    .onTapGesture { setMapOpen(true) }
+                    .onTapGesture(count: 2) {
+                        if mapOpen { withAnimation(.snappy) { zoom = zoom > 1.05 ? 1 : 2.2 } }
+                    }
+                    .onTapGesture { if !mapOpen { setMapOpen(true) } }
+                    .gesture(MagnifyGesture()
+                        .onChanged { value in
+                            if !mapOpen { setMapOpen(true) }
+                            zoom = min(3.5, max(1, pinchStart * value.magnification))
+                        }
+                        .onEnded { _ in pinchStart = zoom })
             }
-        }
         .overlay(alignment: .topLeading) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.rounded(13, .bold))
