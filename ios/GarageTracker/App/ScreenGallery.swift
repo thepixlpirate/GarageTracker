@@ -19,6 +19,7 @@ struct ScreenGallery: View {
         "privacy", "who-looked", "location-sharing", "map-appearance",
         "privacy-security", "about", "credits", "privacy-promise",
         "notifications", "ring-permission", "person",
+        "place-look",
     ]
 
     static var requested: String? {
@@ -83,6 +84,10 @@ struct ScreenGallery: View {
         case "person":
             if let person = app.peopleOnMap.first(where: { $0.driver.userId != app.profile?.userId }) ?? app.peopleOnMap.first {
                 PersonDetailView(person: person)
+            }
+        case "place-look":
+            if let place = app.places.last {
+                Color.hubBackground.sheet(isPresented: .constant(true)) { PlaceLookPicker(place: place) }
             }
         default: Text("Unknown page \(name)")
         }

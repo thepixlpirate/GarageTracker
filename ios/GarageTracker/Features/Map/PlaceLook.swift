@@ -241,89 +241,64 @@ struct PlaceLookPicker: View {
     var personName: String? = nil
     var saved: () -> Void = {}
     @State private var choice = ""
-    @State private var group = PlaceLook.groups[0].id
+    /// Always opens on the first tab, the 3D pictures.
+    @State private var group = "3D"
+    /// Tapping the map makes it big (and movable) and leaves two rows of looks.
+    @State private var mapOpen = false
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var titleShowing = true
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photo: UIImage?
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 450, longitudinalMeters: 450)))
-                    .allowsHitTesting(false)
-                preview.scaleEffect(1)
-            }
-            .frame(height: 172)
-            .overlay(alignment: .topLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.rounded(13, .bold))
-                        .frame(width: 33, height: 33).background(.regularMaterial, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(11)
-            }
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Choose how \(place.name.isEmpty ? "this place" : place.name) looks").font(.sentient(23, .bold))
-                    Text("Changes it everywhere: Places, the place's page and every card. Kept on this phone; everyone in your group picks their own.")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
-                    let options = PlaceLook.groups.first { $0.id == group }?.options ?? []
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                        if group == "3D" {
-                            EmptyView()
-                        } else if group == "Mine" {
-                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                                VStack(spacing: 8) {
-                                    Image(systemName: "photo.on.rectangle.angled").font(.rounded(25))
-                                    Text("Your photo").font(.rounded(11, .bold))
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 96)
-                                .background(Color.chip, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(choice == "photo" ? Color.brand : .clear, lineWidth: 3))
-                            }
-                            .buttonStyle(.plain)
-                            ForEach(PlaceLook.artNames, id: \.self) { name in
-                                tile(selected: choice == name) { choice = name } content: {
-                                    Image(name).resizable().scaledToFit().padding(6)
-                                }
-                            }
-                        } else {
-                            ForEach(options) { option in
-                                tile(selected: choice == option.id) { choice = option.id } content: {
-                                    PlaceIconBadge(option: option, size: 58)
-                                }
-                            }
+            placeMap
+                .frame(minHeight: 172, maxHeight: mapOpen ? .infinity : 172)
+            handle
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Choose how \(place.name.isEmpty ? "this place" : place.name) looks").font(.sentient(23, .bold))
+                        Text("Changes it everywhere: Places, the place's page and every card. Kept on this phone; everyone in your group picks their own.")
+                            .font(.rounded(13)).foregroundStyle(.secondary)
+                            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY > 0 } action: { titleShowing = $0 }
+                        Group {
+                            if group == "3D" { threeDGrid } else { lookGrid }
                         }
-                    }
-                    if group == "3D" { threeDGrid }
-                    HStack(spacing: 8) {
-                        groupButton("3D", "cube.fill")
-                        ForEach(PlaceLook.groups) { g in
-                            groupButton(g.id, g.symbol)
+                        .id("looks")
+                        HStack(spacing: 8) {
+                            groupButton("3D", "cube.fill")
+                            ForEach(PlaceLook.groups) { g in
+                                groupButton(g.id, g.symbol)
+                            }
+                            groupButton("Mine", "photo")
                         }
-                        groupButton("Mine", "photo")
+                        Button("Save this look") {
+                            let defaults = UserDefaults.standard
+                            defaults.set(choice, forKey: PlaceLook.key(place.id))
+                            defaults.set(defaults.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
+                            saved()
+                            dismiss()
+                        }
+                        .buttonStyle(.pill(.strong))
+                        .disabled(choice.isEmpty)
                     }
-                    Button("Save this look") {
-                        let defaults = UserDefaults.standard
-                        defaults.set(choice, forKey: PlaceLook.key(place.id))
-                        defaults.set(defaults.integer(forKey: PlaceLook.versionKey) + 1, forKey: PlaceLook.versionKey)
-                        saved()
-                        dismiss()
-                    }
-                    .buttonStyle(.pill(.strong))
-                    .disabled(choice.isEmpty)
+                    .padding(16)
                 }
-                .padding(16)
+                .frame(maxHeight: mapOpen ? 290 : .infinity)
+                .onChange(of: mapOpen) { _, open in
+                    // Skip past the title, so the two rows are both pictures.
+                    if open && titleShowing { withAnimation(.snappy) { scroller.scrollTo("looks", anchor: .top) } }
+                }
             }
         }
         .background(Color.hubBackground)
         .fontDesign(.rounded)
+        .interactiveDismissDisabled(mapOpen)
         .onAppear {
+            camera = .region(startRegion)
             choice = PlaceLook.current(place, person: personId)
             photo = UIImage(contentsOfFile: PlaceLook.photoFile(place.id, person: PlaceLook.owner(place, person: personId) ?? personId).path)
-            if choice.hasPrefix("placeart-3d-") { group = "3D" }
-            else if choice == "photo" || choice.hasPrefix("placeart-") { group = "Mine" }
-            else if let g = PlaceLook.groups.first(where: { $0.options.contains { $0.id == choice } }) { group = g.id }
         }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
@@ -343,6 +318,62 @@ struct PlaceLookPicker: View {
         }
     }
 
+    private var startRegion: MKCoordinateRegion {
+        MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 450, longitudinalMeters: 450)
+    }
+
+    private func setMapOpen(_ open: Bool) {
+        guard open != mapOpen else { return }
+        withAnimation(.snappy) {
+            mapOpen = open
+            // Back to the place, in case the map was moved.
+            if !open { camera = .region(startRegion) }
+        }
+    }
+
+    /// The place with the look on it. Small: tap to make it big. Big: move and zoom.
+    private var placeMap: some View {
+        Map(position: $camera, interactionModes: [.pan, .zoom]) {
+            // A new marker per look, so the map always redraws it.
+            ForEach(["\(choice)-\(photo?.hash ?? 0)"], id: \.self) { _ in
+                Annotation("", coordinate: place.coordinate, anchor: .center) {
+                    preview.allowsHitTesting(false)
+                }
+            }
+        }
+        .allowsHitTesting(mapOpen)
+        .overlay {
+            if !mapOpen {
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { setMapOpen(true) }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.rounded(13, .bold))
+                    .frame(width: 33, height: 33).background(.regularMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(11)
+        }
+    }
+
+    /// Between the map and the looks: tap or drag to resize.
+    private var handle: some View {
+        Button { setMapOpen(!mapOpen) } label: {
+            Image(systemName: mapOpen ? "chevron.compact.up" : "chevron.compact.down")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .highPriorityGesture(DragGesture(minimumDistance: 12).onEnded { drag in
+            if abs(drag.translation.height) > 20 { setMapOpen(drag.translation.height > 0) }
+        })
+        .accessibilityLabel(mapOpen ? "Show more pictures" : "Make the map bigger")
+    }
+
     @ViewBuilder private var preview: some View {
         if choice == "photo", let photo {
             Image(uiImage: photo).resizable().scaledToFill()
@@ -356,21 +387,52 @@ struct PlaceLookPicker: View {
         }
     }
 
+    /// The icons of a group, or your own photo and pictures.
+    private var lookGrid: some View {
+        let options = PlaceLook.groups.first { $0.id == group }?.options ?? []
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            if group == "Mine" {
+                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo.on.rectangle.angled").font(.rounded(25))
+                        Text("Your photo").font(.rounded(11, .bold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 96)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(choice == "photo" ? Color.brand : .clear, lineWidth: 3))
+                }
+                .buttonStyle(.plain)
+                ForEach(PlaceLook.artNames, id: \.self) { name in
+                    tile(selected: choice == name) { choice = name } content: {
+                        Image(name).resizable().scaledToFit().padding(6)
+                    }
+                }
+            } else {
+                ForEach(options) { option in
+                    tile(selected: choice == option.id) { choice = option.id } content: {
+                        PlaceIconBadge(option: option, size: 58)
+                    }
+                }
+            }
+        }
+    }
+
     /// The 3D miniatures, a section each for homes, work, school, places and unusual.
     private var threeDGrid: some View {
         // One grid with a heading per section (several grids in one scroll
         // made fast scrolling jump back up).
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
             ForEach(PlaceLook.threeD, id: \.section) { section in
                 Section {
                     ForEach(section.models) { model in
                         tile(selected: choice == model.id) { choice = model.id } content: {
                             ThreeDThumb(name: model.id)
-                                .frame(width: 64, height: 64)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 108)
                                 .padding(4)
                                 .accessibilityLabel(model.label)
                         }
-                        .frame(height: 96)
+                        .frame(height: 116)
                     }
                 } header: {
                     Text(section.section.uppercased())
@@ -426,7 +488,9 @@ struct ThreeDThumb: View {
         .task(id: name) {
             if let cached = Self.cache.object(forKey: name as NSString) { image = cached; return }
             guard let full = UIImage(named: name) else { return }
-            let small = await full.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192)) ?? full
+            // Sharp at three per row, never bigger than the picture itself.
+            let side = min(324, full.size.width * full.scale)
+            let small = await full.byPreparingThumbnail(ofSize: CGSize(width: side, height: side)) ?? full
             Self.cache.setObject(small, forKey: name as NSString)
             image = small
         }

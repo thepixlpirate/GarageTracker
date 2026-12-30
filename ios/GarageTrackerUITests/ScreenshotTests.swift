@@ -85,3 +85,44 @@ final class PageGalleryTests: XCTestCase {
         }
     }
 }
+
+/// The place picture picker: opens on 3D, tapping the map makes it big and
+/// movable, and the looks still work underneath.
+final class PlaceLookTests: XCTestCase {
+    func testMapOpensAndCloses() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-gallery", "place-look"]
+        app.launch()
+        let grow = app.buttons["Make the map bigger"]
+        XCTAssertTrue(grow.waitForExistence(timeout: 10))
+        let first = app.buttons["Homes picture 1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "It should open on the 3D tab")
+        sleep(3)
+        snap("place-look-1")
+
+        // Tap the map itself, just above the handle.
+        grow.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: -1.5)).tap()
+        let shrink = app.buttons["Show more pictures"]
+        XCTAssertTrue(shrink.waitForExistence(timeout: 5))
+        sleep(2)
+        app.buttons["Homes picture 2"].tap()
+        sleep(2)
+        snap("place-look-2-map-open")
+
+        app.maps.firstMatch.pinch(withScale: 3, velocity: 2)
+        sleep(3)
+        snap("place-look-3-zoomed")
+
+        shrink.tap()
+        XCTAssertTrue(grow.waitForExistence(timeout: 5))
+        sleep(2)
+        snap("place-look-4-closed")
+    }
+
+    private func snap(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}
