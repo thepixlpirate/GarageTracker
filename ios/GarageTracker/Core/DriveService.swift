@@ -212,7 +212,11 @@ final class DriveService {
         case .denied, .restricted: return
         default: break
         }
-        location.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        // The most precise GPS only while plugged in; otherwise "best", which is
+        // still plenty for drives and much easier on the battery.
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let plugged = [.charging, .full].contains(UIDevice.current.batteryState)
+        location.desiredAccuracy = plugged ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
         location.distanceFilter = 10
         location.activityType = .automotiveNavigation
         location.pausesLocationUpdatesAutomatically = false

@@ -15,6 +15,12 @@ struct SOSIncomingView: View {
     var preview = false
     @State private var address: String?
     @State private var problem: String?
+    @State private var copied = false
+
+    /// "39.76840, -86.15808": five decimals is about a meter, and how 911 reads it.
+    static func coordinates(_ spot: CLLocationCoordinate2D) -> String {
+        String(format: "%.5f, %.5f", spot.latitude, spot.longitude)
+    }
 
     private var first: String { event.name.split(separator: " ").first.map(String.init) ?? event.name }
     private var isCrash: Bool { event.kind == "crash" }
@@ -67,6 +73,24 @@ struct SOSIncomingView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if let address {
                             Label(address, systemImage: "mappin.and.ellipse").font(.rounded(14, .bold))
+                        }
+                        if let spot {
+                            // The exact spot, to read to 911 (tap to copy).
+                            Button {
+                                UIPasteboard.general.string = Self.coordinates(spot)
+                                copied = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "scope").font(.rounded(12, .bold))
+                                    Text(Self.coordinates(spot)).font(.rounded(13, .semibold)).monospacedDigit()
+                                    Text(copied ? "Copied" : "Copy").font(.rounded(11, .bold)).foregroundStyle(Color.brand)
+                                }
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Color.chip, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Exact location \(Self.coordinates(spot)). Tap to copy.")
                         } else if spot == nil {
                             Label("Their location didn't come through", systemImage: "location.slash").font(.rounded(13, .bold)).foregroundStyle(Color.important)
                         }
@@ -86,7 +110,7 @@ struct SOSIncomingView: View {
                     } label: {
                         bigButton("Call 911", "phone.fill", fill: Color.red, text: .white)
                     }
-                    Text("Can't reach \(first)? Call 911 and tell them the address above.")
+                    Text("Can't reach \(first)? Call 911 and give them the address and exact location above.")
                         .font(.rounded(11)).foregroundStyle(.secondary)
                     if let problem {
                         Text(problem).font(.rounded(11, .semibold)).foregroundStyle(Color.important)

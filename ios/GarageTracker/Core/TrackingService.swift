@@ -63,6 +63,10 @@ final class TrackingService {
 
     private var defaults: UserDefaults { .standard }
 
+    /// Battery saver is on, or the iPhone is in Low Power Mode: then only big
+    /// moves are reported (cell towers and Wi-Fi), with no GPS running.
+    private var saving: Bool { batterySaver || ProcessInfo.processInfo.isLowPowerModeEnabled }
+
     init() {
         isEnabled = UserDefaults.standard.bool(forKey: "tracking.enabled")
         batterySaver = UserDefaults.standard.bool(forKey: "tracking.batterySaver")
@@ -72,6 +76,15 @@ final class TrackingService {
         manager.delegate = proxy
         proxy.onLocations = { [weak self] locations in
             MainActor.assumeIsolated { self?.received(locations) }
+        }
+        // Follow Low Power Mode as it's turned on and off.
+        NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isEnabled else { return }
+                self.start()
+            }
         }
         proxy.onAuthorization = { [weak self] in
             MainActor.assumeIsolated { self?.authorizationChanged() }
@@ -158,7 +171,7 @@ final class TrackingService {
         manager.showsBackgroundLocationIndicator = false
         manager.activityType = .other
         manager.startMonitoringSignificantLocationChanges()
-        if batterySaver {
+        if saving {
             manager.stopUpdatingLocation()
             clearFence()
         } else {
@@ -194,7 +207,7 @@ final class TrackingService {
     }
 
     private func leftRestingSpot() {
-        guard isEnabled, !batterySaver else { return }
+        guard isEnabled, !saving else { return }
         resumeGPS()
     }
 
@@ -211,13 +224,13 @@ final class TrackingService {
         let moving = location.speed > 2
         if let anchor, !moving, location.distance(from: anchor) < Self.fenceRadius {
             // Still here.
-            if !batterySaver, !isResting, Date().timeIntervalSince(lastMoved) > Self.restAfter {
+            if !saving, !isResting, Date().timeIntervalSince(lastMoved) > Self.restAfter {
                 rest(at: anchor)
             }
         } else {
             anchor = location
             lastMoved = Date()
-            if isResting && !batterySaver { resumeGPS() }
+            if isResting && !saving { resumeGPS() }
         }
     }
 

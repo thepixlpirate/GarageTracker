@@ -69,7 +69,7 @@ struct MapAppearanceModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 phoneDark = Self.isPhoneDark
             }
-            .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+            .onReceive(Timer.publish(every: 20, on: .main, in: .common).autoconnect()) { _ in
                 // Catches the phone switching light/dark (like at sunset) while open.
                 let now = Self.isPhoneDark
                 if now != phoneDark { phoneDark = now }

@@ -33,11 +33,22 @@ function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): Reac
       </div>
       <div className="space-y-3 p-5">
         {address ? <p className="flex items-center gap-2 text-lg font-bold"><MapPin size={18} className="text-(--accent-fg)" /> {address}</p> : null}
+        {event.latitude != null && event.longitude != null ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">Exact location:</span>
+            <span className="font-mono tabular-nums">{event.latitude.toFixed(5)}, {event.longitude.toFixed(5)}</span>
+            <button
+              type="button"
+              onClick={() => { void navigator.clipboard?.writeText(`${event.latitude?.toFixed(5)}, ${event.longitude?.toFixed(5)}`) }}
+              className="rounded-pill border border-border px-2 py-0.5 text-xs font-semibold text-(--accent-fg) hover:bg-surface-2"
+            >
+              Copy
+            </button>
+          </p>
+        ) : null}
         {event.message ? <p className="text-text-mute">{event.message}</p> : null}
+        <p className="text-sm text-text-mute">Calling 911? Give them the address and the exact location above. For directions, open the GarageTracker app on your phone.</p>
         <div className="grid gap-2 sm:grid-cols-3">
-          {event.latitude != null ? (
-            <a href={`https://www.google.com/maps/dir/?api=1&destination=${event.latitude},${event.longitude}`} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-pill bg-(--accent-solid) font-bold text-(--accent-on-solid)">Directions</a>
-          ) : null}
           <a href="tel:911" className="flex h-12 items-center justify-center rounded-pill bg-danger font-bold text-white">Call 911</a>
         </div>
         {mine ? (

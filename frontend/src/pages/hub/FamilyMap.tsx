@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, BatteryMedium, Bell, ChevronRight, Clock, Gauge, MapPin, Maximize2, Navigation, Pause, Play, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, BatteryMedium, Bell, ChevronRight, Clock, Gauge, MapPin, Maximize2, Pause, Play, TriangleAlert } from 'lucide-react'
 import HubMap, { type LngLat } from './HubMap'
 import { liveTrackingQuery } from '../../hooks/queries/useLiveTracking'
 import type { LivePerson } from '../../services/trackingService'
@@ -268,14 +268,8 @@ function PersonCard({ person, sos, metric, onBack, onDrive, playing, onSince }: 
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${person.latitude},${person.longitude}`}
-          target="_blank" rel="noreferrer"
-          className="flex flex-col items-center gap-1 rounded-tile border border-border bg-surface py-3 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2"
-        >
-          <Navigation size={20} aria-hidden /> Directions
-        </a>
+      {/* Directions are left to the phone app. */}
+      <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => { void familyHubService.ring(person.driver.user_id).then(() => setRang(true)) }} className="flex flex-col items-center gap-1 rounded-tile border border-border bg-surface py-3 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2">
           <Bell size={20} aria-hidden /> {rang ? 'Ringing' : 'Ring phone'}
         </button>
