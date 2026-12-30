@@ -74,6 +74,26 @@ struct FamilyDrivingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header
+                if !app.badges.isEmpty {
+                    // Your badges (only you see them).
+                    NavigationLink { BadgesView(badges: app.badges) } label: {
+                        HStack(spacing: 12) {
+                            let latest = app.badges.filter { $0.level > 0 }
+                                .max { ($0.earnedAt ?? .distantPast) < ($1.earnedAt ?? .distantPast) }
+                            BadgeIcon(progress: latest ?? app.badges[0], size: 36)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("My badges").font(.rounded(15, .bold))
+                                Text("\(app.badges.filter { $0.level > 0 }.count) of \(app.badges.count) earned · only you see these")
+                                    .font(.rounded(12)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.rounded(13, .bold)).foregroundStyle(.tertiary)
+                        }
+                        .padding(12)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
                 weekChips
                 if let w = shown {
                     overview(w)

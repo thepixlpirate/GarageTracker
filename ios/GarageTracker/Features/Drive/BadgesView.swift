@@ -210,6 +210,8 @@ struct BadgeDetail: View {
 struct NewBadgeCard: View {
     let badge: BadgeProgress
     let dismiss: () -> Void
+    @Environment(AppModel.self) private var app
+    @State private var showAll = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -230,7 +232,20 @@ struct NewBadgeCard: View {
         .padding(12)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-        .onTapGesture(perform: dismiss)
+        .contentShape(Rectangle())
+        .onTapGesture { showAll = true }
+        .sheet(isPresented: $showAll, onDismiss: dismiss) {
+            NavigationStack {
+                BadgesView(badges: app.badges)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button { showAll = false } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel("Close")
+                        }
+                    }
+            }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows all your badges")
     }
 }
