@@ -257,6 +257,11 @@ class AppDevice(Base):
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    #: A phone signed in with a password while the account already has an
+    #: approved phone waits here until one of them (or an admin) says yes.
+    #: Phones signed in before this existed, and ones paired from the
+    #: website's QR code, are approved.
+    approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class AppPairCode(Base):

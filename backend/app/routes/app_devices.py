@@ -114,6 +114,11 @@ class AppDeviceOut(BaseModel):
     name: str
     created_at: str
     last_used_at: str | None
+    #: False while it waits for one of your other phones (or an admin) to say yes.
+    approved: bool = True
+    #: Whose phone it is (in the admin's list of phones waiting).
+    user_id: int | None = None
+    owner: str | None = None
 
 
 @router.get("/info", response_model=AppInfo)
@@ -146,19 +151,50 @@ async def _new_session(db: AsyncSession, user: User) -> AppSession:
     )
 
 
-async def _sign_in(db: AsyncSession, user: User, device_name: str) -> AppSignedIn:
+#: What a phone waiting for approval is told (the app looks for "approval").
+WAITING = (
+    "Waiting for approval. Open GarageTracker on one of your other phones "
+    "(or ask a group admin) and approve this one."
+)
+
+
+async def _sign_in(
+    db: AsyncSession, user: User, device_name: str, trusted: bool = False
+) -> AppSignedIn:
+    """Sign a phone in.
+
+    A phone signed in with just a password, while the account already has an
+    approved phone, waits for approval: it gets its key but no session until
+    someone says yes. The first phone, and one paired from the website's QR
+    code (already signed in there), are approved straight away.
+    """
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is turned off.")
+    has_phone = bool(
+        await db.scalar(
+            select(func.count())
+            .select_from(AppDevice)
+            .where(AppDevice.user_id == user.id, AppDevice.approved.is_(True))
+        )
+    )
+    approved = trusted or not has_phone
     key = DEVICE_KEY_PREFIX + secrets.token_urlsafe(32)
     device = AppDevice(
         user_id=user.id,
         name=" ".join(device_name.split())[:80] or "iPhone",
         key_hash=_digest(key),
         last_used_at=utc_now(),
+        approved=approved,
     )
     db.add(device)
     user.last_login = utc_now()
-    session = await _new_session(db, user)
+    if approved:
+        session = await _new_session(db, user)
+    else:
+        # No access yet: the app asks for a session and hears WAITING.
+        session = AppSession(
+            access_token="", csrf_token="", expires_in=0, user_id=user.id, username=user.username
+        )
     await db.commit()
     await db.refresh(device)
     return AppSignedIn(device_id=device.id, device_key=key, session=session)
@@ -204,7 +240,8 @@ async def app_pair(
     await db.delete(row)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That account no longer exists.")
-    return await _sign_in(db, user, payload.device_name)
+    # The code came from someone signed in on the website, so it's trusted.
+    return await _sign_in(db, user, payload.device_name, trusted=True)
 
 
 @router.post("/session", response_model=AppSession)
@@ -220,6 +257,8 @@ async def app_session(payload: AppSessionRequest, db: AsyncSession = Depends(get
     user = await db.get(User, device.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This account can't sign in.")
+    if not device.approved:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, WAITING)
     device.last_used_at = utc_now()
     session = await _new_session(db, user)
     await db.commit()
@@ -271,9 +310,56 @@ async def my_devices(
             name=d.name,
             created_at=d.created_at.isoformat(),
             last_used_at=d.last_used_at.isoformat() if d.last_used_at else None,
+            approved=d.approved,
         )
         for d in rows
     ]
+
+
+@router.get("/devices/waiting", response_model=list[AppDeviceOut])
+async def devices_waiting(
+    db: AsyncSession = Depends(get_db), current_user: User | None = Depends(require_auth)
+) -> list[AppDeviceOut]:
+    """Phones waiting for approval: your own, and everyone's for an admin."""
+    user = _signed_in(current_user)
+    query = select(AppDevice, User).join(User, User.id == AppDevice.user_id).where(
+        AppDevice.approved.is_(False)
+    )
+    if not acts_as_admin(user):
+        query = query.where(AppDevice.user_id == user.id)
+    rows = (await db.execute(query.order_by(AppDevice.created_at))).all()
+    return [
+        AppDeviceOut(
+            id=d.id,
+            name=d.name,
+            created_at=d.created_at.isoformat(),
+            last_used_at=d.last_used_at.isoformat() if d.last_used_at else None,
+            approved=False,
+            user_id=d.user_id,
+            owner=u.full_name or u.username,
+        )
+        for d, u in rows
+    ]
+
+
+async def _own_or_admin(db: AsyncSession, user: User, device_id: int) -> AppDevice:
+    device = await db.get(AppDevice, device_id)
+    if device is None or (device.user_id != user.id and not acts_as_admin(user)):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Phone not found")
+    return device
+
+
+@router.post("/devices/{device_id}/approve", status_code=status.HTTP_204_NO_CONTENT)
+async def approve_device(
+    device_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Let a waiting phone in (from one of your phones, or as an admin)."""
+    user = _signed_in(current_user)
+    device = await _own_or_admin(db, user, device_id)
+    device.approved = True
+    await db.commit()
 
 
 @router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -282,11 +368,9 @@ async def sign_out_device(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> None:
-    """Sign a phone out. It has to sign in again to come back."""
+    """Sign a phone out (or turn a waiting one away). It has to sign in again to come back."""
     user = _signed_in(current_user)
-    device = await db.get(AppDevice, device_id)
-    if device is None or device.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Phone not found")
+    device = await _own_or_admin(db, user, device_id)
     await db.delete(device)
     await db.commit()
 

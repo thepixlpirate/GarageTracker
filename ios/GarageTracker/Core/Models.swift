@@ -1038,3 +1038,11 @@ struct PlaceSuggestion: Decodable, Hashable, Identifiable {
 extension Driver: Identifiable {
     var id: Int { userId }
 }
+
+
+/// GET /api/app/devices/waiting: a new phone asking to sign in.
+struct WaitingPhone: Decodable, Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let owner: String?
+}

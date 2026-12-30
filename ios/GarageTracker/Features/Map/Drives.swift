@@ -151,14 +151,27 @@ struct DrivePlaybackView: View {
     @State private var toName: String?
     @State private var satellite = false
     @State private var explaining: DriveEventKind?
+    /// The line along the roads (Apple Maps routes), once worked out.
+    @State private var roadLine: [CLLocationCoordinate2D]?
 
     var body: some View {
         let here = now
         ZStack(alignment: .bottom) {
             Map(position: $camera) {
-                ForEach(Array(drive.coloredSegments.enumerated()), id: \.offset) { _, piece in
-                    MapPolyline(coordinates: piece.coordinates)
-                        .stroke(piece.kind?.routeColor ?? Color.brand, style: StrokeStyle(lineWidth: piece.kind == nil ? 6 : 8, lineCap: .round, lineJoin: .round))
+                if let roadLine {
+                    // The road-following line, with risky moments drawn on top
+                    // exactly where they happened.
+                    MapPolyline(coordinates: roadLine)
+                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    ForEach(Array(drive.coloredSegments.enumerated()).filter { $0.element.kind != nil }, id: \.offset) { _, piece in
+                        MapPolyline(coordinates: piece.coordinates)
+                            .stroke(piece.kind?.routeColor ?? Color.brand, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                    }
+                } else {
+                    ForEach(Array(drive.coloredSegments.enumerated()), id: \.offset) { _, piece in
+                        MapPolyline(coordinates: piece.coordinates)
+                            .stroke(piece.kind?.routeColor ?? Color.brand, style: StrokeStyle(lineWidth: piece.kind == nil ? 6 : 8, lineCap: .round, lineJoin: .round))
+                    }
                 }
                 Annotation("", coordinate: drive.coordinates.first ?? drive.from) {
                     Image(systemName: "car.fill").font(.rounded(11, .bold)).foregroundStyle(Color.brand)
@@ -241,6 +254,11 @@ struct DrivePlaybackView: View {
             camera = .rect(Self.wideFit(drive.coordinates))
             if let startAt {
                 progress = max(0, min(1, (startAt.timeIntervalSince(drive.start) - 15) / duration))
+            }
+        }
+        .task(id: "road-\(drive.id.timeIntervalSince1970)") {
+            if let line = await RoadSnap.route(for: drive) {
+                withAnimation(.easeInOut(duration: 0.3)) { roadLine = line }
             }
         }
         .task(id: drive.id) {

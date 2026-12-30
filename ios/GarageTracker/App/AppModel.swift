@@ -266,7 +266,20 @@ final class AppModel {
         serverURL = server
         self.client = client
 
-        // This phone's own tracker, so it can share your location.
+        await ensureTracker(client)
+        phase = .ready
+        await refresh()
+        let host = server.host() ?? server.absoluteString
+        if let name = profile?.name, !name.isEmpty {
+            connectedMessage = "Connected to \(host) as \(name)"
+        } else {
+            connectedMessage = "Connected to \(host)"
+        }
+    }
+
+    /// This phone's own tracker, so it can share your location. Made at sign-in,
+    /// or once a phone that was waiting for approval gets let in.
+    private func ensureTracker(_ client: APIClient) async {
         if Keychain.get(Key.trackerIdentifier) == nil {
             let made: TrackerCreated? = try? await client.send(
                 "POST", "/api/profile/me/trackers", body: ["label": "GarageTracker app (\(deviceName))"]
@@ -277,14 +290,26 @@ final class AppModel {
             }
         }
         configureTracking()
-        phase = .ready
-        await refresh()
-        let host = server.host() ?? server.absoluteString
-        if let name = profile?.name, !name.isEmpty {
-            connectedMessage = "Connected to \(host) as \(name)"
-        } else {
-            connectedMessage = "Connected to \(host)"
-        }
+    }
+
+    // MARK: - Approving new phones (your own server)
+
+    /// This phone signed in with a password and waits for one of your other
+    /// phones (or a group admin) to let it in.
+    var waitingForApproval = false
+    /// New phones asking to sign in: as you, or as anyone if you're an admin.
+    var phonesWaiting: [WaitingPhone] = []
+
+    func approvePhone(_ phone: WaitingPhone) async {
+        guard let client else { return }
+        try? await client.sendNoContent("POST", "/api/app/devices/\(phone.id)/approve")
+        phonesWaiting.removeAll { $0.id == phone.id }
+    }
+
+    func denyPhone(_ phone: WaitingPhone) async {
+        guard let client else { return }
+        try? await client.sendNoContent("DELETE", "/api/app/devices/\(phone.id)")
+        phonesWaiting.removeAll { $0.id == phone.id }
     }
 
     func startDemo() {
@@ -443,7 +468,15 @@ final class AppModel {
             live = newLive
             vehicles = garage.vehicles
             profile = me
+            if waitingForApproval {
+                // Just let in: start sharing this phone's location.
+                waitingForApproval = false
+                await ensureTracker(client)
+            }
             if let saved: [Place] = try? await client.get("/api/places") { places = saved }
+            // Older servers don't have this; it just stays empty.
+            phonesWaiting = ((try? await client.get("/api/app/devices/waiting")) as [WaitingPhone]?)?
+                .filter { $0.id != defaults.integer(forKey: Key.deviceId) } ?? []
             lastRefresh = Date()
             refreshError = nil
             offlineSince = nil
@@ -451,6 +484,9 @@ final class AppModel {
             tracking.flush()
             await uploadPendingTrips()
             await GarageSync.run(client: client, context: localStore.mainContext)
+        } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
+            waitingForApproval = true
+            refreshError = nil
         } catch let error as APIError where error.status == 401 {
             refreshError = "This phone was signed out of your server. Sign in again in Settings."
         } catch {

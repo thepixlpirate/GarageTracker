@@ -192,6 +192,27 @@ class PersonPlacesService:
                 Crossing(place.id, place.name, kind, place.notify and alert_on(place, at))
             )
 
+        # Home Assistant (if a webhook is set): every arrive and leave, right
+        # away, so automations like "porch light on when someone gets home" work.
+        if crossings:
+            from app.services.home_webhook import notify_home
+
+            person = await self.db.get(User, user_id)
+            who = await shown_name(self.db, person) if person else "Someone"
+            for c in crossings:
+                notify_home(
+                    self.db,
+                    {
+                        "event": c.kind,  # "arrived" or "left"
+                        "user_id": user_id,
+                        "name": who,
+                        "place_id": c.place_id,
+                        "place": c.place_name,
+                        "at": at.isoformat(),
+                        "message": f"{who} {'arrived at' if c.kind == 'arrived' else 'left'} {c.place_name}.",
+                    },
+                )
+
         # In a tracked vehicle, the vehicle's own alert already names them.
         to_send = [c for c in crossings if c.notify] if vin is None else []
         if to_send:

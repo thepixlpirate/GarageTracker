@@ -46,6 +46,7 @@ export default function PhoneAppCard(): ReactElement {
   const confirm = useConfirm()
   const { timeFormat } = useTimeFormat()
   const [devices, setDevices] = useState<AppDevice[]>([])
+  const [waiting, setWaiting] = useState<AppDevice[]>([])
   const [loading, setLoading] = useState(true)
   const [making, setMaking] = useState(false)
   const [code, setCode] = useState<(PairCode & { until: number }) | null>(null)
@@ -55,6 +56,8 @@ export default function PhoneAppCard(): ReactElement {
   const load = useCallback(async (): Promise<void> => {
     try {
       setDevices(await appDevicesService.list())
+      // Older servers don't have this; the list just stays empty.
+      setWaiting(await appDevicesService.waiting().catch(() => []))
     } catch {
       // Sign-in off, or an older server: the list just stays empty.
     } finally {
@@ -109,6 +112,25 @@ export default function PhoneAppCard(): ReactElement {
     }
   }
 
+  const approve = async (device: AppDevice): Promise<void> => {
+    try {
+      await appDevicesService.approve(device.id)
+      toast.success(`${device.name} can sign in now`)
+      await load()
+    } catch {
+      toast.error('Could not approve that phone')
+    }
+  }
+
+  const turnAway = async (device: AppDevice): Promise<void> => {
+    try {
+      await appDevicesService.signOut(device.id)
+      await load()
+    } catch {
+      toast.error('Could not turn that phone away')
+    }
+  }
+
   return (
     <Card>
       <div className="space-y-5 p-6">
@@ -145,6 +167,40 @@ export default function PhoneAppCard(): ReactElement {
           </div>
         )}
 
+        {waiting.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+            <p className="text-sm font-semibold text-garage-text">Waiting for approval</p>
+            <p className="text-xs text-garage-text-muted">
+              These phones signed in with a password. They can&apos;t see anyone until you approve them. Don&apos;t
+              recognize one? Deny it and change that password.
+            </p>
+            <ul className="space-y-2">
+              {waiting.map((d) => (
+                <li key={d.id} className="flex items-center gap-3 rounded-lg border border-garage-border bg-garage-bg p-3">
+                  <Smartphone aria-hidden="true" className="h-5 w-5 text-garage-text-muted" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-garage-text">
+                      {d.name}
+                      {d.owner ? ` · ${d.owner}` : ''}
+                    </p>
+                    <p className="text-xs text-garage-text-muted">Asked {formatDateTime(d.created_at, timeFormat)}</p>
+                  </div>
+                  <Button variant="primary" onClick={() => void approve(d)}>
+                    Approve
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => void turnAway(d)}
+                    className="rounded px-2 py-1 text-xs text-danger hover:bg-danger/20"
+                  >
+                    Deny
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center py-2">
             <Loader2 className="h-5 w-5 animate-spin text-(--accent-fg)" />
@@ -152,7 +208,7 @@ export default function PhoneAppCard(): ReactElement {
         ) : (
           devices.length > 0 && (
             <ul className="space-y-2">
-              {devices.map((d) => (
+              {devices.filter((d) => d.approved !== false).map((d) => (
                 <li key={d.id} className="flex items-center gap-3 rounded-lg border border-garage-border bg-garage-bg p-3">
                   <Smartphone aria-hidden="true" className="h-5 w-5 text-garage-text-muted" />
                   <div className="min-w-0 flex-1">

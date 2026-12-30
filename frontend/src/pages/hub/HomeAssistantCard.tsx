@@ -100,7 +100,7 @@ export default function HomeAssistantCard(): ReactElement {
       {isAdmin ? (
         <div className="space-y-2 border-t border-border pt-4">
           <label htmlFor="ha-hook" className="flex items-center gap-2 text-sm font-semibold"><Webhook size={16} aria-hidden /> Home Assistant webhook (optional)</label>
-          <p className="text-sm text-text-mute">Paste a webhook address and SOS, crash and “I’m safe” are sent to it the moment they happen.</p>
+          <p className="text-sm text-text-mute">Paste a webhook address and SOS, crash, “I’m safe”, and every arrival or departure at a saved place are sent to it the moment they happen. Each one has an <code>event</code> (sos, crash, safe, arrived or left), a <code>name</code>, and for places a <code>place</code>, so an automation can, say, turn on the porch light when someone gets home.</p>
           <div className="flex gap-2">
             <input
               id="ha-hook"

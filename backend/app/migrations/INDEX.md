@@ -182,3 +182,4 @@ migrations must swallow their own operational errors.
 | `904_garagetracker_marker_image` | **FATAL**: GarageTracker: your own map icon. |
 | `905_garagetracker_privacy_and_schedules` | **FATAL**: GarageTracker: pausing and area-only sharing, and place alert schedules. |
 | `906_garagetracker_group_sharing` | **FATAL**: GarageTracker: group sharing levels and temporary groups. |
+| `907_garagetracker_device_approval` | **FATAL**: GarageTracker: new phones can wait for approval. |

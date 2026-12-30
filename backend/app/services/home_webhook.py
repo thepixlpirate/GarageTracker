@@ -2,7 +2,8 @@
 
 Set `home_assistant_webhook_url` (Safety page on the website, admins) to a
 Home Assistant webhook, like http://homeassistant.local:8123/api/webhook/garagetracker_sos.
-Each SOS, possible crash and "I'm safe" is POSTed there as JSON right away,
+Each SOS, possible crash, "I'm safe", and every arrive or leave at a saved place
+is POSTed there as JSON right away,
 so an automation can show it on a wall tablet, flash lights, and so on.
 """
 

@@ -166,6 +166,39 @@ struct MapScreen: View {
                     .padding(.leading)
                     .padding(.trailing, panelExpanded ? 16 : 84)
                 }
+                if app.waitingForApproval, !switcherOpen {
+                    approvalBanner(
+                        symbol: "hourglass",
+                        title: "Waiting for approval",
+                        text: "Open GarageTracker on one of your other phones, or ask a group admin, and approve this phone. Then you'll see everyone."
+                    )
+                    .padding(.leading)
+                    .padding(.trailing, panelExpanded ? 16 : 84)
+                }
+                if let phone = app.phonesWaiting.first, !switcherOpen {
+                    VStack(alignment: .leading, spacing: 10) {
+                        approvalBanner(
+                            symbol: "iphone.badge.exclamationmark",
+                            title: "A new phone wants to sign in",
+                            text: "\(phone.name)\(phone.owner.map { " as \($0)" } ?? "") signed in with a password. It can't see anyone until it's approved. Don't recognize it? Deny it and change that password."
+                        )
+                        HStack(spacing: 10) {
+                            Button { Task { await app.denyPhone(phone) } } label: {
+                                Text("Deny").font(.rounded(15, .bold)).frame(maxWidth: .infinity, minHeight: 42)
+                                    .foregroundStyle(.red)
+                                    .background(Color.card, in: Capsule())
+                            }
+                            Button { Task { await app.approvePhone(phone) } } label: {
+                                Text("Approve").font(.rounded(15, .bold)).frame(maxWidth: .infinity, minHeight: 42)
+                                    .foregroundStyle(.white)
+                                    .background(Color.brand, in: Capsule())
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.leading)
+                    .padding(.trailing, panelExpanded ? 16 : 84)
+                }
                 if let since = app.offlineSince, !switcherOpen {
                     HStack(spacing: 8) {
                         Image(systemName: "wifi.slash").font(.rounded(12, .bold))
@@ -653,6 +686,22 @@ struct MapScreen: View {
 
     /// Fit every member of the group on the map, centered in the open part
     /// of the map (below the top buttons and above the panel).
+    /// A yellow note at the top of the map about approving phones.
+    private func approvalBanner(symbol: String, title: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol).font(.rounded(16, .bold)).padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.rounded(15, .bold))
+                Text(text).font(.rounded(12)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.black)
+        .padding(12)
+        .background(Color(red: 1, green: 0.8, blue: 0.25), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+    }
+
     private func fitAll(smooth: Bool = false) {
         var spots = shownPeople.map(\.coordinate)
         if spots.isEmpty { spots = allSpots }

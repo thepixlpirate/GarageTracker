@@ -11,6 +11,11 @@ export interface AppDevice {
   name: string
   created_at: string
   last_used_at: string | null
+  /** False while it waits for approval (signed in with a password on a new phone). */
+  approved?: boolean
+  /** Whose phone it is, in an admin's list of phones waiting. */
+  user_id?: number | null
+  owner?: string | null
 }
 
 export const appDevicesService = {
@@ -20,6 +25,13 @@ export const appDevicesService = {
   },
   async list(): Promise<AppDevice[]> {
     return (await api.get<AppDevice[]>('/app/devices')).data
+  },
+  /** Phones waiting for approval: your own, or everyone's for an admin. */
+  async waiting(): Promise<AppDevice[]> {
+    return (await api.get<AppDevice[]>('/app/devices/waiting')).data
+  },
+  async approve(id: number): Promise<void> {
+    await api.post(`/app/devices/${id}/approve`)
   },
   async signOut(id: number): Promise<void> {
     await api.delete(`/app/devices/${id}`)
