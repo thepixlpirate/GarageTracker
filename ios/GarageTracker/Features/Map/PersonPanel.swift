@@ -568,7 +568,7 @@ struct StopDetailSheet: View {
     }
 }
 
-/// The buttons along the bottom while someone's card is open: directions
+/// The buttons under the name on someone's card: directions
 /// (with how long it'd take), ring their phone, and a place alert.
 struct PersonActionBar: View {
     @Environment(AppModel.self) private var app
@@ -584,7 +584,7 @@ struct PersonActionBar: View {
     private var isMe: Bool { person.driver.userId == app.profile?.userId }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             if !person.isPaused && !isMe {
                 DirectionsButton(spot: person.coordinate, name: person.driver.name) {
                     chip(eta.map { "\(max(1, Int($0 / 60))) min" } ?? "Directions", "arrow.triangle.turn.up.right.diamond")
@@ -647,10 +647,10 @@ struct PersonActionBar: View {
             Text(title).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, 13)
-        .frame(maxWidth: .infinity, minHeight: 54)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 40)
         .background(Color.card, in: Capsule())
-        .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+        .shadow(color: .black.opacity(0.1), radius: 5, y: 2)
     }
 }
 

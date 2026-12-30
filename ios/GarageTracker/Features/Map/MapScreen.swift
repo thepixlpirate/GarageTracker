@@ -104,13 +104,6 @@ struct MapScreen: View {
                 }
             }
 
-            // Directions, ring and place alert along the bottom of their card.
-            if let person = selectedPerson {
-                PersonActionBar(person: person)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
 
             if selectedPerson != nil {
                 HStack {

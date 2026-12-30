@@ -278,46 +278,41 @@ struct HubPanel<Accessory: View>: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
-                        // Room under their photo, which sits in a bump above the panel.
-                        Color.clear.frame(height: 46)
-                        ZStack {
-                            Text(person.driver.name)
-                                .font(.rounded(24, .bold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .padding(.horizontal, 104)
-                            HStack(spacing: 8) {
-                                if let away = distanceText(person) {
-                                    Button { toggleBubble(.distance) } label: {
-                                        pill(away, symbol: "mappin", color: .primary)
-                                    }
-                                    .buttonStyle(PressableStyle())
-                                    .accessibilityLabel("\(away) from you")
-                                    .overlay(alignment: .bottomLeading) {
-                                        if pillBubble == .distance {
-                                            bubble("\(person.driver.firstName) is \(distanceWords(person) ?? away) from you", tailX: 30, leading: true)
-                                        }
-                                    }
+                        // Distance and battery in the top corners beside their photo;
+                        // tapping one stretches it (toward the middle) to say more.
+                        HStack(alignment: .top, spacing: 8) {
+                            if let away = distanceText(person) {
+                                Button { toggleBubble(.distance) } label: {
+                                    pill(pillBubble == .distance ? "\(person.driver.firstName) is \(distanceWords(person) ?? away) from you" : away,
+                                         symbol: "mappin", color: .primary)
                                 }
-                                Spacer(minLength: 0)
-                                if let battery = person.batteryPct {
-                                    let charging = person.charging == true
-                                    pill(charging ? "\(Int(battery))%" : "\(Int(battery))%",
+                                .buttonStyle(PressableStyle())
+                                .accessibilityLabel("\(person.driver.firstName) is \(distanceWords(person) ?? away) from you")
+                            }
+                            Spacer(minLength: 0)
+                            if let battery = person.batteryPct {
+                                let charging = person.charging == true
+                                Button { toggleBubble(.battery) } label: {
+                                    pill(pillBubble == .battery ? batteryWords(person, battery: battery, charging: charging) : "\(Int(battery))%",
                                          symbol: BatterySymbol.name(battery, charging: charging),
                                          color: charging ? Color.green : battery <= 15 ? Color.red : Color.primary)
-                                        .accessibilityLabel(charging ? "Battery \(Int(battery)) percent, charging" : "Battery \(Int(battery)) percent")
-                                        .onTapGesture { toggleBubble(.battery) }
-                                        .accessibilityAddTraits(.isButton)
-                                        .overlay(alignment: .bottomTrailing) {
-                                            if pillBubble == .battery {
-                                                bubble(batteryWords(person, battery: battery, charging: charging), tailX: 30, leading: false)
-                                            }
-                                        }
                                 }
+                                .buttonStyle(PressableStyle())
+                                .accessibilityLabel(batteryWords(person, battery: battery, charging: charging))
                             }
                         }
-                        .padding(.horizontal, 18)
-                        .zIndex(2)
+                        .padding(.top, 8)
+                        .padding(.horizontal, 14)
+                        // The name right under their photo, then the buttons.
+                        Text(person.driver.name)
+                            .font(.rounded(24, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 20)
+                            .padding(.top, -2)
+                        PersonActionBar(person: person)
+                            .zIndex(2)
                         .onChange(of: person.id) { _, _ in pillBubble = nil }
                     } else {
                         Capsule()
@@ -493,13 +488,13 @@ struct HubPanel<Accessory: View>: View {
 
     private func toggleBubble(_ which: PillBubble) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
             pillBubble = pillBubble == which ? nil : which
         }
         guard pillBubble == which else { return }
         Task {
-            try? await Task.sleep(for: .seconds(4))
-            if pillBubble == which { withAnimation(.easeOut(duration: 0.2)) { pillBubble = nil } }
+            try? await Task.sleep(for: .seconds(3))
+            if pillBubble == which { withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) { pillBubble = nil } }
         }
     }
 
@@ -542,12 +537,12 @@ struct HubPanel<Accessory: View>: View {
 
     /// "Charging for 25 min · 41%" or "Not charging · 41%".
     private func batteryWords(_ person: LivePerson, battery: Double, charging: Bool) -> String {
-        guard charging else { return "Not charging · \(Int(battery))%" }
+        guard charging else { return "Battery not charging - \(Int(battery))%" }
         let since = ChargeWatch.since(person.driver.userId) ?? person.timestamp
         let minutes = Int(Date().timeIntervalSince(since) / 60)
-        if minutes < 2 { return "Charging now · \(Int(battery))%" }
+        if minutes < 2 { return "Charging now - \(Int(battery))%" }
         let span = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) hr\(minutes % 60 > 0 ? " \(minutes % 60) min" : "")"
-        return "Charging for \(span) · \(Int(battery))%"
+        return "Charging for \(span) - \(Int(battery))%"
     }
 
     private func pill(_ text: String, symbol: String, color: Color) -> some View {
@@ -555,6 +550,7 @@ struct HubPanel<Accessory: View>: View {
             .font(.rounded(14, .semibold))
             .foregroundStyle(color)
             .lineLimit(1)
+            .contentTransition(.opacity)
             .padding(.horizontal, 12).frame(height: 34)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
