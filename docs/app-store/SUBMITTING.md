@@ -76,6 +76,27 @@ we have to copy the setup over once, or groups won't work for anyone.
 
 Do step 4 again any time I tell you an update added a new kind of iCloud record.
 
+### Adding a new kind of record by hand
+
+If you don't run the app from Xcode, add new kinds of record yourself in the **Development**
+copy, then do step 4. In the CloudKit Console, open **Schema** → **Record Types** → **+**, type the
+name, then add each field with **+** and its type:
+
+**CarItem** (shared vehicles: "Who can see this")
+- `kind`: String
+- `fp`: String
+- `data`: Encrypted Bytes
+- `thumb`: Encrypted Bytes
+
+**CarShare** (the note that opens a shared vehicle on someone's phone)
+- `for`: String
+- `fromName`: String
+- `at`: Date/Time
+- `car`: Encrypted String
+- `url`: Encrypted String
+
+Save each one, then **Deploy Schema Changes…** → **Deploy**.
+
 ## Step 5: Create the app in App Store Connect
 
 1. Go to <https://appstoreconnect.apple.com> → **Apps** → **+** → **New App**.
