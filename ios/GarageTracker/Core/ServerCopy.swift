@@ -177,9 +177,9 @@ enum ServerCopy {
     /// Service records and fill-ups added on the website, for vehicles joined
     /// to the server, come into this phone's garage. Only new ones: what's
     /// logged on the phone always wins. At most every 10 minutes.
-    static func pullGarage(client: APIClient, context: ModelContext) async {
+    static func pullGarage(client: APIClient, context: ModelContext, force: Bool = false) async {
         let last = UserDefaults.standard.object(forKey: "serverCopy.pulled") as? Date ?? .distantPast
-        guard Date().timeIntervalSince(last) > 600 else { return }
+        guard force || Date().timeIntervalSince(last) > 600 else { return }
         UserDefaults.standard.set(Date(), forKey: "serverCopy.pulled")
         let pendingDeletes = Set(UserDefaults.standard.stringArray(forKey: "sync.deletes") ?? [])
         let cars = (try? context.fetch(FetchDescriptor<Car>())) ?? []

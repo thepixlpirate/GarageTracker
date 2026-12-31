@@ -1137,6 +1137,19 @@ final class AppModel {
         }
     }
 
+    /// Delete a vehicle that's only on the server (and its records).
+    func deleteServerVehicle(_ vin: String) async {
+        guard let client else { return }
+        do {
+            try await client.sendNoContent("DELETE", "/api/vehicles/\(vin)")
+        } catch let error as APIError where error.status == 404 {
+            // Already gone.
+        } catch {
+            return
+        }
+        vehicles.removeAll { $0.vin == vin }
+    }
+
     func members() async throws -> [FamilyMember] {
         if isDemo { return demoMembers }
         if usesCloud { return cloud.members() }

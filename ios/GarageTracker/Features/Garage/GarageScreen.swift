@@ -24,6 +24,8 @@ struct GarageScreen: View {
     enum Page: Hashable { case reminders, costs, fuel, shops }
 
     /// Server vehicles not already joined to a vehicle on this phone.
+    @State private var deletingServer: GarageVehicle?
+
     private var serverOnly: [GarageVehicle] {
         let linked = Set(cars.compactMap(\.serverVIN))
         return app.vehicles.filter { !linked.contains($0.vin) }
@@ -56,14 +58,26 @@ struct GarageScreen: View {
                     }
 
                     if app.isConnected && !serverOnly.isEmpty {
-                        Text(cars.isEmpty ? "Your family's vehicles" : "Shared with your family")
-                            .font(.rounded(16, .bold))
-                            .padding(.top, cars.isEmpty ? 0 : 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Only on your server").font(.rounded(16, .bold))
+                            Text("These aren't in this phone's garage. Touch and hold one to add it here or delete it from your server.")
+                                .font(.rounded(12)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
                             NavigationLink(value: vehicle.vin) {
                                 VehicleCard(vehicle: vehicle)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { Task { await addToPhone(vehicle) } } label: {
+                                    Label("Add to this phone", systemImage: "plus.circle")
+                                }
+                                Button(role: .destructive) { deletingServer = vehicle } label: {
+                                    Label("Delete from server", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                 }
@@ -88,6 +102,18 @@ struct GarageScreen: View {
                 }
             }
             .fullScreenCover(isPresented: $adding) { AddVehicleFlow() }
+            .confirmationDialog(
+                "Delete \(deletingServer?.title ?? "this vehicle") from your server?",
+                isPresented: Binding(get: { deletingServer != nil }, set: { if !$0 { deletingServer = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete it and its records", role: .destructive) {
+                    if let vin = deletingServer?.vin { Task { await app.deleteServerVehicle(vin) } }
+                    deletingServer = nil
+                }
+            } message: {
+                Text("It's removed from your server and website. This can't be undone.")
+            }
             .sheet(item: $sheet) { which in
                 switch which {
                 case let .log(car, code):
@@ -413,6 +439,23 @@ struct GarageScreen: View {
         }
         try? context.save()
         UserDefaults.standard.set(Array(imported), forKey: key)
+    }
+
+    /// Bring one server vehicle into this phone's garage, linked to it.
+    private func addToPhone(_ vehicle: GarageVehicle) async {
+        let context = app.store.mainContext
+        let car = Car(name: vehicle.nickname ?? "", year: vehicle.year, make: vehicle.make ?? "", model: vehicle.model ?? "",
+                      vin: vehicle.vin, vehicleType: vehicle.vehicleType ?? "Car")
+        car.serverVIN = vehicle.vin
+        car.personUserId = vehicle.personUserId
+        if let km = vehicle.latestOdometerKm?.value, km > 0 { car.noteOdometer(km) }
+        if let path = vehicle.mainPhotoUrl, let client = app.client { car.photo = try? await client.data(path) }
+        context.insert(car)
+        try? context.save()
+        var imported = Set(UserDefaults.standard.stringArray(forKey: "garage.imported") ?? [])
+        imported.insert(vehicle.vin)
+        UserDefaults.standard.set(Array(imported), forKey: "garage.imported")
+        if let client = app.client { await ServerCopy.pullGarage(client: client, context: context, force: true) }
     }
 
     private var matchKey: String {
