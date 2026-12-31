@@ -138,6 +138,10 @@ struct CarDetailView: View {
                 try? context.save()
                 dismiss()
             }
+        } message: {
+            Text(car.serverVIN != nil && app.isConnected
+                 ? "It's deleted from this phone and from your server and website. This can't be undone."
+                 : "This can't be undone.")
         }
     }
 

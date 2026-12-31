@@ -1116,9 +1116,25 @@ final class AppModel {
     /// A vehicle of yours is being deleted: stop sharing it too, so it
     /// leaves everyone else's garage.
     func vehicleDeleted(_ car: Car) {
-        guard !isDemo, car.shareOwner == nil, let zone = car.shareZone else { return }
-        let id = car.id
-        Task { await CarShares.deleted(id, zone: zone, cloud: cloud) }
+        guard !isDemo, !car.isSharedWithMe else { return }
+        if let zone = car.shareZone {
+            let id = car.id
+            Task { await CarShares.deleted(id, zone: zone, cloud: cloud) }
+        }
+        // Deleted here means deleted on your server and website too.
+        if let vin = car.serverVIN, vin.count == 17, let client {
+            var imported = Set(UserDefaults.standard.stringArray(forKey: "garage.imported") ?? [])
+            imported.insert(vin) // never bring it back from the server
+            UserDefaults.standard.set(Array(imported), forKey: "garage.imported")
+            vehicles.removeAll { $0.vin == vin }
+            Task {
+                do {
+                    try await client.sendNoContent("DELETE", "/api/vehicles/\(vin)")
+                } catch let error as APIError where error.status == 404 {
+                    // Already gone.
+                } catch {}
+            }
+        }
     }
 
     func members() async throws -> [FamilyMember] {

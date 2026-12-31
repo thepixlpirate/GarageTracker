@@ -4,9 +4,12 @@
  * recent history. Details are changed in the app.
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bell, Car, Fuel, Loader2, Lock, Users, Wrench, Zap } from 'lucide-react'
+import { ArrowLeft, Bell, Car, Fuel, Loader2, Lock, Trash2, Users, Wrench, Zap } from 'lucide-react'
+import { toast } from 'sonner'
+import { useConfirm } from '../../components/ui'
+import { vehicleService } from '../../services/vehicleService'
 import ServiceVisitForm from '../../components/ServiceVisitForm'
 import FuelRecordForm from '../../components/FuelRecordForm'
 import VehicleSharingModal from '../../components/modals/VehicleSharingModal'
@@ -39,6 +42,9 @@ export default function VehicleView(): ReactElement {
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState<Open>(null)
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const confirm = useConfirm()
+  const [deleting, setDeleting] = useState(false)
   const garage = useGarage()
   const stats = garage.data?.vehicles.find((v) => v.vin === vin)
   const u = useUnitFormatFor()(stats?.distance_unit)
@@ -89,6 +95,25 @@ export default function VehicleView(): ReactElement {
     () => [...(reminders.data ?? [])].sort((a, b) => (ORDER[a.due_status ?? 'on_track'] ?? 2) - (ORDER[b.due_status ?? 'on_track'] ?? 2)).slice(0, 5),
     [reminders.data],
   )
+
+  const remove = async (name: string): Promise<void> => {
+    const ok = await confirm({
+      message: `Delete ${name}?`,
+      detail: 'It and all its records are deleted from your server and website. It stays on any phone that has it.',
+      confirmLabel: 'Delete vehicle',
+    })
+    if (!ok) return
+    setDeleting(true)
+    try {
+      await vehicleService.delete(vin)
+      await queryClient.invalidateQueries({ queryKey: GARAGE_QUERY_KEY })
+      toast.success(`${name} deleted`)
+      navigate('/garage')
+    } catch {
+      toast.error("Couldn't delete it. Try again.")
+      setDeleting(false)
+    }
+  }
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: GARAGE_QUERY_KEY })
@@ -220,6 +245,17 @@ export default function VehicleView(): ReactElement {
           </ul>
         )}
       </section>
+
+      {!stats.is_shared_with_me ? (
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={() => void remove(title)}
+          className="ui-focus-ring mt-8 flex w-full items-center justify-center gap-2 rounded-card border border-border bg-surface p-4 font-bold text-danger hover:bg-surface-2"
+        >
+          {deleting ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Trash2 size={18} aria-hidden />} Delete vehicle
+        </button>
+      ) : null}
 
       {open === 'service' ? (
         <ServiceVisitForm vin={vin} vehicleType={stats.vehicle_type} onClose={() => setOpen(null)} onSuccess={() => { setOpen(null); refresh() }} />
