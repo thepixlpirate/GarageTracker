@@ -234,10 +234,12 @@ final class SafetyCenter {
                            "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
                 )
                 serverCopyEventId = mirrored?.id
+                if let id = mirrored?.id { Self.rememberMine(id) }
             }
             if let problem { return problem + " Text your emergency contacts or call 911." }
             await refresh()
             lastSent = events.first { $0.userId == app.cloud.myNumber && $0.kind == kind }
+            if let id = lastSent?.id { Self.rememberMine(id) }
             return nil
         }
         guard let client = app.client else { return "Text your emergency contacts or call 911." }
@@ -250,6 +252,7 @@ final class SafetyCenter {
                 ]
             )
             lastSent = event
+            Self.rememberMine(event.id)
             await refresh()
             return nil
         } catch {
@@ -329,6 +332,14 @@ final class SafetyCenter {
 
     // MARK: - Family alerts
 
+    /// SOS and crash alerts sent from this phone.
+    private static let mineKey = "safety.mine"
+    private static func rememberMine(_ id: Int) {
+        var list = UserDefaults.standard.array(forKey: mineKey) as? [Int] ?? []
+        list.append(id)
+        UserDefaults.standard.set(Array(list.suffix(50)), forKey: mineKey)
+    }
+
     func refresh() async {
         guard let app else { return }
         if app.isDemo {
@@ -344,8 +355,17 @@ final class SafetyCenter {
             fresh = got
         }
         let myId = app.profile?.userId
+        // Who "you" are, so your own SOS never sounds or pops up on your phone
+        // (if you need to stay quiet, a siren could give you away). Until
+        // that's known, nothing pops up.
+        var me = Set<Int>()
+        if let myId { me.insert(myId) }
+        if app.usesCloud, let number = app.cloud.myNumber { me.insert(number) }
+        let sentByMe = Set(UserDefaults.standard.array(forKey: Self.mineKey) as? [Int] ?? [])
+        let known = !me.isEmpty
+        func isMine(_ event: SafetyEvent) -> Bool { me.contains(event.userId) || sentByMe.contains(event.id) }
         // A local notification for new urgent alerts about someone else.
-        for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {
+        for event in fresh where known && event.isUrgent && !isMine(event) && !seen.contains(event.id) && !seen.isEmpty {
             let kind: AlertSounds.Kind = event.kind == "crash" ? .crash : .sos
             Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message,
                          sound: AlertSounds.sound(for: kind), timeSensitive: true)
@@ -355,10 +375,11 @@ final class SafetyCenter {
             PhoneRinger.shared.stop()
             incomingSOS = nil
             safeNow = now.name.split(separator: " ").first.map(String.init) ?? now.name
-        } else if incomingSOS == nil,
-                  let alert = fresh.first(where: { $0.isUrgent && $0.userId != myId && !closedAlerts.contains($0.id) }) {
+        } else if incomingSOS == nil, known,
+                  let alert = fresh.first(where: { $0.isUrgent && !isMine($0) && !closedAlerts.contains($0.id) }) {
             incomingSOS = alert
-            PhoneRinger.shared.start(seconds: 20, sound: AlertSounds.chosen(alert.kind == "crash" ? .crash : .sos))
+            // A short alarm to get attention; the screen stays up until closed.
+            PhoneRinger.shared.start(seconds: 4, sound: AlertSounds.chosen(alert.kind == "crash" ? .crash : .sos))
         }
         // "Ring phone": a family member is trying to find this phone.
         if let myId {
