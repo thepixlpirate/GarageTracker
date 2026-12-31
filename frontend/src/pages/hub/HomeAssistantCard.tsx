@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react'
 import { Check, Copy, House, KeyRound, Monitor, Webhook } from 'lucide-react'
+import HomebridgeSection from './HomebridgeSection'
 import api from '../../services/api'
 import { useAuth } from '../../contexts/AuthContext'
 
@@ -33,10 +34,11 @@ export default function HomeAssistantCard(): ReactElement {
   const [making, setMaking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hook, setHook] = useState('')
+  const [bridge, setBridge] = useState('')
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    api.get<{ webhook_url: string }>('/home/settings').then((r) => setHook(r.data.webhook_url)).catch(() => undefined)
+    api.get<{ webhook_url: string; homebridge_url: string }>('/home/settings').then((r) => { setHook(r.data.webhook_url); setBridge(r.data.homebridge_url ?? '') }).catch(() => undefined)
   }, [])
 
   const origin = window.location.origin + (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
@@ -56,7 +58,7 @@ export default function HomeAssistantCard(): ReactElement {
   async function saveHook() {
     setError(null)
     try {
-      await api.put('/home/settings', { webhook_url: hook.trim() })
+      await api.put('/home/settings', { webhook_url: hook.trim(), homebridge_url: bridge.trim() })
       setSaved(true); window.setTimeout(() => setSaved(false), 1800)
     } catch {
       setError('That webhook didn’t save. It needs to start with http:// or https://')
@@ -69,7 +71,7 @@ export default function HomeAssistantCard(): ReactElement {
         <span className="flex h-11 w-11 items-center justify-center rounded-icon bg-primary/12 text-(--accent-fg)"><House size={20} aria-hidden /></span>
         <div>
           <div className="font-bold">Home Assistant & Homebridge</div>
-          <div className="text-sm text-text-mute">Show SOS alerts and the family map on a wall tablet</div>
+          <div className="text-sm text-text-mute">Arrivals, leaves and SOS alerts in your smart home, and the family map on a wall tablet</div>
         </div>
       </div>
 
@@ -94,7 +96,7 @@ export default function HomeAssistantCard(): ReactElement {
 
       <p className="flex gap-2 text-sm text-text-mute">
         <Monitor size={16} className="mt-0.5 flex-none" aria-hidden />
-        The key can only see the map and SOS alerts, nothing else. You can turn it off any time in Settings › Integrations.
+        The key can only see the map and SOS alerts, nothing else.
       </p>
 
       {isAdmin ? (
@@ -114,6 +116,15 @@ export default function HomeAssistantCard(): ReactElement {
             </button>
           </div>
         </div>
+      ) : null}
+      {isAdmin ? (
+        <HomebridgeSection
+          value={bridge}
+          onChange={setBridge}
+          onSave={async () => {
+            await api.put('/home/settings', { webhook_url: hook.trim(), homebridge_url: bridge.trim() })
+          }}
+        />
       ) : null}
       {error ? <p className="text-sm font-semibold text-danger">{error}</p> : null}
     </div>

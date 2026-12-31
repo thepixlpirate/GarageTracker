@@ -433,6 +433,7 @@ from app.routes.traccar import TraccarIdentifierRedactionFilter
 from app.routes.traccar import router as traccar_router
 from app.routes.tracking import router as tracking_router
 from app.routes.vehicle_people import router as vehicle_people_router
+from app.routes.widget_keys import router as widget_keys_router
 
 app.include_router(auth_router)
 app.include_router(family_router)
@@ -472,6 +473,7 @@ app.include_router(privacy_router)
 app.include_router(pets_items_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
 app.include_router(home_automation_router)
+app.include_router(widget_keys_router)
 app.include_router(activity_router)
 app.include_router(vehicle_people_router)
 

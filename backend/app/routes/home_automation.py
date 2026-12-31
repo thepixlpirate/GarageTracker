@@ -177,6 +177,20 @@ async def home_sos(
 
 class HomeSettings(BaseModel):
     webhook_url: str = ""
+    #: The homebridge-http-webhooks plugin's address, like http://192.168.1.20:51828.
+    homebridge_url: str = ""
+
+
+async def _read_settings(db: AsyncSession) -> HomeSettings:
+    from app.services.home_webhook import HOMEBRIDGE_SETTING, SETTING
+    from app.services.settings_service import SettingsService
+
+    hook = await SettingsService.get(db, SETTING)
+    bridge = await SettingsService.get(db, HOMEBRIDGE_SETTING)
+    return HomeSettings(
+        webhook_url=(hook.value or "") if hook is not None else "",
+        homebridge_url=(bridge.value or "") if bridge is not None else "",
+    )
 
 
 @router.get("/settings", response_model=HomeSettings)
@@ -184,11 +198,7 @@ async def get_home_settings(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> HomeSettings:
-    from app.services.home_webhook import SETTING
-    from app.services.settings_service import SettingsService
-
-    row = await SettingsService.get(db, SETTING)
-    return HomeSettings(webhook_url=(row.value or "") if row is not None else "")
+    return await _read_settings(db)
 
 
 @router.put("/settings", response_model=HomeSettings)
@@ -198,16 +208,56 @@ async def set_home_settings(
     current_user: User | None = Depends(require_auth),
 ) -> HomeSettings:
     from app.services.auth import acts_as_admin
-    from app.services.home_webhook import SETTING
+    from app.services.home_webhook import HOMEBRIDGE_SETTING, SETTING
     from app.services.settings_service import SettingsService
 
     if not acts_as_admin(current_user):
         raise HTTPException(status_code=403, detail="Only an admin can change this")
     url = payload.webhook_url.strip()
-    if url and not url.startswith(("http://", "https://")):
-        raise HTTPException(
-            status_code=422, detail="The webhook must start with http:// or https://"
-        )
+    bridge = payload.homebridge_url.strip().rstrip("/")
+    for value in (url, bridge):
+        if value and not value.startswith(("http://", "https://")):
+            raise HTTPException(
+                status_code=422, detail="Addresses must start with http:// or https://"
+            )
     await SettingsService.set(db, SETTING, url[:500])
+    await SettingsService.set(db, HOMEBRIDGE_SETTING, bridge[:500])
     await db.commit()
-    return HomeSettings(webhook_url=url[:500])
+    return HomeSettings(webhook_url=url[:500], homebridge_url=bridge[:500])
+
+
+class HomebridgeSensor(BaseModel):
+    id: str
+    name: str
+    type: str
+
+
+@router.get("/homebridge-sensors", response_model=list[HomebridgeSensor])
+async def homebridge_sensors(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> list[HomebridgeSensor]:
+    """The sensors to add to the homebridge-http-webhooks plugin: one for
+    each person at each saved place, plus one for SOS."""
+    from app.models.garagetracker import Place
+    from app.services.driver_profile_service import shown_name
+    from app.services.home_webhook import SOS_ACCESSORY, place_accessory
+
+    places = (await db.execute(select(Place).order_by(Place.name))).scalars().all()
+    people = (
+        (await db.execute(select(User).where(User.is_active.is_(True)).order_by(User.id)))
+        .scalars()
+        .all()
+    )
+    sensors = [HomebridgeSensor(id=SOS_ACCESSORY, name="GarageTracker SOS", type="contact")]
+    for person in people:
+        first = (await shown_name(db, person)).split(" ")[0]
+        for place in places:
+            sensors.append(
+                HomebridgeSensor(
+                    id=place_accessory(person.id, place.id),
+                    name=f"{first} at {place.name}",
+                    type="occupancy",
+                )
+            )
+    return sensors
