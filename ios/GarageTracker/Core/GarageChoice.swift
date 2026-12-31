@@ -117,28 +117,8 @@ enum GarageChoice {
 
     /// Put the phone's vehicles on the server (joined to them from now on).
     private static func sendPhone(_ cars: [Car], client: APIClient, context: ModelContext) async {
-        let known = ["Car", "Truck", "SUV", "Motorcycle", "ATV", "RV"]
-        struct Made: Decodable { let vin: String }
         for car in cars where car.serverVIN == nil {
-            let vin = car.vin.uppercased()
-            var body: [String: Any?] = [
-                "nickname": car.title.isEmpty ? "My vehicle" : String(car.title.prefix(100)),
-                "year": car.year, "make": car.make.isEmpty ? nil : car.make, "model": car.model.isEmpty ? nil : car.model,
-                "vehicle_type": known.contains(car.vehicleType) ? car.vehicleType : "Car",
-                "license_plate": car.plate.isEmpty ? nil : car.plate,
-            ]
-            if vin.count == 17 { body["vin"] = vin } else { body["identifier_type"] = "none" }
-            var made: Made? = try? await client.send("POST", "/api/vehicles", body: body)
-            if made == nil, vin.count == 17 {
-                // A VIN the server won't take: add it without one.
-                body["vin"] = nil
-                body["identifier_type"] = "none"
-                made = try? await client.send("POST", "/api/vehicles", body: body)
-            }
-            guard let made else { continue }
-            car.serverVIN = made.vin
-            for entry in car.services ?? [] { entry.serverID = nil; entry.needsSync = true }
-            for entry in car.fuelings ?? [] where entry.isFuel { entry.serverID = nil; entry.needsSync = true }
+            await GarageSync.sendNew(car, client: client)
         }
         try? context.save()
         await GarageSync.run(client: client, context: context, force: true)

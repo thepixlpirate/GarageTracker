@@ -193,9 +193,12 @@ actor APIClient {
     }
 
     /// Upload one file as a form ("file" field), like the website does.
-    func upload<T: Decodable>(_ path: String, file: Data, filename: String, mime: String) async throws -> T {
+    func upload<T: Decodable>(_ path: String, file: Data, filename: String, mime: String, fields: [String: String] = [:]) async throws -> T {
         let boundary = "gt-\(UUID().uuidString)"
         var body = Data()
+        for (name, value) in fields {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+        }
         body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
         body.append(file)
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
