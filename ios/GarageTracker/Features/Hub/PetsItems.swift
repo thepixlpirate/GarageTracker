@@ -920,7 +920,7 @@ struct AirTagNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("What about AirTag or Tile?", systemImage: "questionmark.circle.fill").font(.rounded(13, .bold))
-            Text("Apple and Tile keep those to their own apps, so no other app can see them. GarageTracker works with GPS trackers (any that can report in the OsmAnd format) and with cheap Bluetooth key finders, often sold as \"iTag\".")
+            Text("Apple and Tile keep those to their own apps, so no other app can see them. GarageTracker works with GPS trackers that can send their location to a server, and with cheap Bluetooth key finders, often sold as \"iTag\".")
                 .font(.rounded(11))
                 .foregroundStyle(.secondary)
         }
@@ -988,11 +988,11 @@ struct TrackItemChooser: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Set up the tracker").font(.hubTitle)
             if let setup {
-                Text("In the tracker's app or setup text messages, set it to send to this server, with this ID:")
+                Text("In the tracker's app (or the setup text messages in its manual), find where you enter a server address. Put in these two:")
                     .font(.rounded(13)).foregroundStyle(.secondary)
                 copyRow("Server", setup.serverUrl)
                 copyRow("Device ID", setup.identifier)
-                Text("Most trackers call this \"OsmAnd\" mode. Once it reports, \(item.name) shows on the map.")
+                Text("Some trackers label that setting \"OsmAnd\". That's just the name of the format it sends in, so pick it if you see it. Once it reports, \(item.name) shows on the map.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
             } else {
                 ProgressView()

@@ -61,6 +61,7 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    row("questionmark.circle.fill", "How to use GarageTracker", "Step-by-step guides to the main features", tint: Color.brand) { HowToGuide() }
                     row("server.rack", "Your own server", "Optional: use your own server and website", tint: .gray) { OwnServerView() }
                     row("info.circle.fill", "About", "Version, help, report a problem, credits", tint: .gray) { AboutSettingsView() }
                 } header: {
