@@ -920,7 +920,7 @@ struct AirTagNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("What about AirTag or Tile?", systemImage: "questionmark.circle.fill").font(.rounded(13, .bold))
-            Text("Apple and Tile keep those to their own apps, so no other app can see them. GarageTracker works with GPS trackers (any that speak the Traccar/OsmAnd format) and with cheap Bluetooth key finders, often sold as \"iTag\".")
+            Text("Apple and Tile keep those to their own apps, so no other app can see them. GarageTracker works with GPS trackers (any that can report in the OsmAnd format) and with cheap Bluetooth key finders, often sold as \"iTag\".")
                 .font(.rounded(11))
                 .foregroundStyle(.secondary)
         }
@@ -992,7 +992,7 @@ struct TrackItemChooser: View {
                     .font(.rounded(13)).foregroundStyle(.secondary)
                 copyRow("Server", setup.serverUrl)
                 copyRow("Device ID", setup.identifier)
-                Text("Most trackers call this \"OsmAnd\" or \"Traccar\" mode. Once it reports, \(item.name) shows on the map.")
+                Text("Most trackers call this \"OsmAnd\" mode. Once it reports, \(item.name) shows on the map.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
             } else {
                 ProgressView()

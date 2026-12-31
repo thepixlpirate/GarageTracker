@@ -123,7 +123,7 @@ struct ConnectView: View {
                     reason("clock.arrow.circlepath", "Full driving & trip history", "Keep every drive beyond the 30 days on your phone.")
                     reason("desktopcomputer", "Family website", "Live map, timelines, garage and documents in any browser.")
                     reason("externaldrive.fill.badge.checkmark", "Your own backup", "Service records, receipts and documents on your own hardware.")
-                    reason("house.fill", "Smart home alerts", "Home Assistant, Homebridge, ntfy, Pushover and more.")
+                    reason("house.fill", "Home Assistant", "Arrivals, departures and SOS alerts in your smart home.")
                     NavigationLink { OwnServerView() } label: {
                         Text("More about running a server").font(.rounded(14, .semibold))
                     }
