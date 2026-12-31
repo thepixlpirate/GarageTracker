@@ -14,7 +14,6 @@ struct AddPetFlow: View {
     @Environment(\.dismiss) private var dismiss
     @State private var step = 0
     @State private var pet = Pet(id: 0, name: "", kind: "")
-    @State private var photoItem: PhotosPickerItem?
     @State private var photo: Data?
     @State private var weight = ""
     @State private var hasBirthday = false
@@ -65,9 +64,6 @@ struct AddPetFlow: View {
             }
         }
         .background(Color.hubBackground)
-        .onChange(of: photoItem) { _, item in
-            Task { photo = try? await item?.loadTransferable(type: Data.self) }
-        }
     }
 
     private var kindStep: some View {
@@ -111,7 +107,7 @@ struct AddPetFlow: View {
             Text("Add a photo of \(pet.name)").font(.hubTitle).frame(maxWidth: .infinity, alignment: .leading)
             Text("It helps if they ever go missing.").font(.rounded(13)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            PhotosPicker(selection: $photoItem, matching: .images) {
+            CirclePhotoChooser { photo = $0 } label: {
                 Group {
                     if let photo, let image = UIImage(data: photo) {
                         Image(uiImage: image).resizable().scaledToFill()
@@ -120,7 +116,7 @@ struct AddPetFlow: View {
                             Circle().fill(Color.chip)
                             VStack(spacing: 8) {
                                 Image(systemName: "camera.fill").font(.rounded(28))
-                                Text("Choose a photo").font(.rounded(12, .semibold))
+                                Text("Add a photo").font(.rounded(12, .semibold))
                             }
                             .foregroundStyle(Color.brand)
                         }
@@ -129,6 +125,7 @@ struct AddPetFlow: View {
                 .frame(width: 164, height: 164)
                 .clipShape(Circle())
             }
+            .buttonStyle(.plain)
             if !(app.familyClient != nil || app.isDemo) {
                 Text("Photos stay on this phone.")
                     .font(.rounded(11)).foregroundStyle(.secondary)
@@ -683,7 +680,6 @@ struct PetEditView: View {
     @Environment(\.dismiss) private var dismiss
     @State var pet: Pet
     var saved: (Pet) -> Void = { _ in }
-    @State private var photoItem: PhotosPickerItem?
     @State private var photo: Data?
     @State private var weight = ""
     @State private var hasBirthday = false
@@ -701,7 +697,7 @@ struct PetEditView: View {
         NavigationStack {
             Form {
                 Section {
-                    PhotosPicker(selection: $photoItem, matching: .images) {
+                    CirclePhotoChooser { photo = $0 } label: {
                         VStack(spacing: 8) {
                             Group {
                                 if let photo, let image = UIImage(data: photo) {
@@ -765,9 +761,6 @@ struct PetEditView: View {
                     hasBirthday = true
                     birthday = date
                 }
-            }
-            .onChange(of: photoItem) { _, item in
-                Task { photo = try? await item?.loadTransferable(type: Data.self) }
             }
         }
     }

@@ -141,6 +141,7 @@ func vehicleAsset(_ type: String?) -> String {
     if t.contains("van") { return "vehicle-van" }
     if t.contains("bicycle") || t.contains("bike") { return "vehicle-bicycle" }
     if t.contains("walk") { return "vehicle-walk" }
+    if t == "other" { return "vehicle-other" }
     return "vehicle-car"
 }
 

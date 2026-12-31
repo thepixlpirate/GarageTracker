@@ -267,7 +267,14 @@ struct MyLookSection: View {
 
             // Your photo: shown on the map when "My photo" is picked, and next to your name.
             HStack {
-                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                CirclePhotoChooser { data in
+                    Task {
+                        do {
+                            try await app.setMyPhoto(data)
+                            if style != "photo" { style = "photo"; sync() }
+                        } catch { problem = errorText(error) }
+                    }
+                } label: {
                     Label(app.myPhoto == nil ? "Add a photo" : "Change photo", systemImage: "camera.fill")
                 }
                 Spacer()
@@ -509,5 +516,53 @@ struct PhotoCropView: View {
         return UIGraphicsImageRenderer(size: CGSize(width: output, height: output), format: format).jpegData(withCompressionQuality: 0.88) { _ in
             image.draw(in: CGRect(x: -left * k, y: -top * k, width: image.size.width * k, height: image.size.height * k))
         }
+    }
+}
+
+/// Tap to take a picture or choose one from your photos, then move and zoom
+/// it inside a circle. Used for your photo and your pets' photos.
+struct CirclePhotoChooser<Label: View>: View {
+    var onPhoto: (Data) -> Void
+    @ViewBuilder var label: () -> Label
+
+    @State private var asking = false
+    @State private var library = false
+    @State private var camera = false
+    @State private var item: PhotosPickerItem?
+    @State private var cropping: CropImage?
+
+    var body: some View {
+        Button { asking = true } label: { label() }
+            .confirmationDialog("Photo", isPresented: $asking, titleVisibility: .hidden) {
+                if CameraPicker.isAvailable {
+                    Button("Take a photo") { camera = true }
+                }
+                Button("Choose from photos") { library = true }
+            }
+            .photosPicker(isPresented: $library, selection: $item, matching: .images)
+            .fullScreenCover(isPresented: $camera) {
+                CameraPicker { image in
+                    camera = false
+                    if let image {
+                        // Let the camera close before the circle opens.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cropping = CropImage(image: image) }
+                    }
+                }
+                .ignoresSafeArea()
+            }
+            .onChange(of: item) { _, picked in
+                guard let picked else { return }
+                Task {
+                    defer { item = nil }
+                    guard let data = try? await picked.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+                    cropping = CropImage(image: image)
+                }
+            }
+            .fullScreenCover(item: $cropping) { picked in
+                PhotoCropView(image: picked.image) { data in
+                    cropping = nil
+                    if let data { onPhoto(data) }
+                }
+            }
     }
 }
