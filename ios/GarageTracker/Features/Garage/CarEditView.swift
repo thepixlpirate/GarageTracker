@@ -241,6 +241,25 @@ struct CarEditView: View {
                         }
                     }
 
+                    if let car, app.isConnected, car.serverVIN != nil, !car.isSharedWithMe {
+                        group {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("Saved on your server", systemImage: "checkmark.icloud.fill")
+                                    .font(.rounded(17, .semibold)).foregroundStyle(Color.brand)
+                                Text("It's matched to a vehicle on your server, so it shows on your website too. If it got matched to the wrong one, unlink it and it's saved there as its own vehicle.")
+                                    .font(.rounded(13)).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button("Not the same vehicle", role: .destructive) {
+                                    car.serverVIN = nil
+                                    try? context.save()
+                                }
+                                .font(.rounded(15, .semibold))
+                                .padding(.top, 4)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+
                     if let car { dongleCard(car) }
 
                     group {

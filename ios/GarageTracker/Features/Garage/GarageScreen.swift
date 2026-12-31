@@ -25,6 +25,7 @@ struct GarageScreen: View {
 
     /// Server vehicles not already joined to a vehicle on this phone.
     @State private var deletingServer: GarageVehicle?
+    @State private var serverChoice: GarageVehicle?
 
     private var serverOnly: [GarageVehicle] {
         let linked = Set(cars.compactMap(\.serverVIN))
@@ -60,13 +61,13 @@ struct GarageScreen: View {
                     if app.isConnected && !serverOnly.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Only on your server").font(.rounded(16, .bold))
-                            Text("These aren't in this phone's garage. Touch and hold one to add it here or delete it from your server.")
+                            Text("These aren't in this phone's garage. Tap one to add it here or delete it from your server.")
                                 .font(.rounded(12)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
-                            NavigationLink(value: vehicle.vin) {
+                            Button { serverChoice = vehicle } label: {
                                 VehicleCard(vehicle: vehicle)
                             }
                             .buttonStyle(.plain)
@@ -90,9 +91,6 @@ struct GarageScreen: View {
             .navigationDestination(for: UUID.self) { id in
                 if let car = cars.first(where: { $0.id == id }) { CarDetailView(car: car) }
             }
-            .navigationDestination(for: String.self) { vin in
-                VehicleDetailView(vin: vin)
-            }
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .reminders: RemindersHubView()
@@ -102,6 +100,18 @@ struct GarageScreen: View {
                 }
             }
             .fullScreenCover(isPresented: $adding) { AddVehicleFlow() }
+            .confirmationDialog(
+                serverChoice?.title ?? "This vehicle",
+                isPresented: Binding(get: { serverChoice != nil }, set: { if !$0 { serverChoice = nil } }),
+                titleVisibility: .visible
+            ) {
+                if let vehicle = serverChoice {
+                    Button("Add to this phone") { Task { await addToPhone(vehicle) } }
+                    Button("Delete from server", role: .destructive) { deletingServer = vehicle }
+                }
+            } message: {
+                Text("It's only on your server right now.")
+            }
             .confirmationDialog(
                 "Delete \(deletingServer?.title ?? "this vehicle") from your server?",
                 isPresented: Binding(get: { deletingServer != nil }, set: { if !$0 { deletingServer = nil } }),

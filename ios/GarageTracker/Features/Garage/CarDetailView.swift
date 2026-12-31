@@ -84,7 +84,6 @@ struct CarDetailView: View {
                     tiles
                     healthCard
                     parkedCard
-                    serverCard
                 }
                 .padding(.horizontal, 16)
             }
@@ -789,29 +788,6 @@ struct CarDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-            }
-            .card()
-        }
-    }
-
-    @ViewBuilder private var serverCard: some View {
-        if app.isConnected, let serverVIN = car.serverVIN {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Saved on your server", systemImage: "checkmark.icloud.fill").font(.rounded(13, .bold)).foregroundStyle(Color.brand)
-                Text("Services and fill-ups logged here also show on the website, with its reminders and reports.")
-                    .font(.rounded(11)).foregroundStyle(.secondary)
-                HStack {
-                    NavigationLink { VehicleDetailView(vin: serverVIN) } label: { Text("More details") }
-                        .font(.rounded(12, .bold))
-                    Spacer()
-                    if !car.isSharedWithMe {
-                        Button("Not the same vehicle", role: .destructive) {
-                            car.serverVIN = nil
-                            try? context.save()
-                        }
-                        .font(.rounded(11, .semibold))
-                    }
-                }
             }
             .card()
         }
