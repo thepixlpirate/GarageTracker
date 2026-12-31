@@ -174,19 +174,41 @@ enum ServerCopy {
         day.date(from: String(text.prefix(10))) ?? ServerDates.parse(text) ?? Date()
     }
 
-    /// Service records and fill-ups added on the website, for vehicles joined
-    /// to the server, come into this phone's garage. Only new ones: what's
-    /// logged on the phone always wins. At most every 10 minutes.
-    static func pullGarage(client: APIClient, context: ModelContext, force: Bool = false) async {
+    /// What changed on the website comes into this phone's garage: new
+    /// service records and fill-ups, ones deleted there, and vehicles deleted
+    /// there. What's still waiting to go up from the phone always wins. At
+    /// most every minute unless forced.
+    static func pullGarage(client: APIClient, context: ModelContext, force: Bool = false, cloud: CloudFamily? = nil) async {
         let last = UserDefaults.standard.object(forKey: "serverCopy.pulled") as? Date ?? .distantPast
-        guard force || Date().timeIntervalSince(last) > 600 else { return }
+        guard force || Date().timeIntervalSince(last) > 60 else { return }
         UserDefaults.standard.set(Date(), forKey: "serverCopy.pulled")
         let pendingDeletes = Set(UserDefaults.standard.stringArray(forKey: "sync.deletes") ?? [])
         let cars = (try? context.fetch(FetchDescriptor<Car>())) ?? []
         for car in cars {
             guard let vin = car.serverVIN, vin.count == 17 else { continue }
             let haveVisits = Set((car.services ?? []).compactMap(\.serverID))
-            if let list: VisitList = try? await client.get("/api/vehicles/\(vin)/service-visits?limit=500") {
+            let visits: VisitList?
+            do {
+                visits = try await client.get("/api/vehicles/\(vin)/service-visits?limit=500")
+            } catch let error as APIError where error.status == 404 {
+                // Deleted on the website: it leaves this phone too (not one
+                // someone shared with you; that's handled with the shares).
+                if !car.isSharedWithMe {
+                    for item in car.reminders ?? [] { Notifier.cancel(item) }
+                    for doc in car.documents ?? [] { Notifier.cancel(doc) }
+                    if let zone = car.shareZone, let cloud { await CarShares.deleted(car.id, zone: zone, cloud: cloud) }
+                    context.delete(car)
+                }
+                continue
+            } catch {
+                visits = nil
+            }
+            if let list = visits {
+                // Deleted on the website: delete here too.
+                let there = Set(list.visits.map(\.id))
+                for entry in car.services ?? [] where !entry.needsSync {
+                    if let id = entry.serverID, !there.contains(id) { context.delete(entry) }
+                }
                 for visit in list.visits where !haveVisits.contains(visit.id)
                     && !pendingDeletes.contains("/api/vehicles/\(vin)/service-visits/\(visit.id)") {
                     let line = visit.lineItems?.first
@@ -203,6 +225,10 @@ enum ServerCopy {
             }
             let haveFills = Set((car.fuelings ?? []).compactMap(\.serverID))
             if let list: FuelList = try? await client.get("/api/vehicles/\(vin)/fuel?limit=500") {
+                let there = Set(list.records.map(\.id))
+                for entry in car.fuelings ?? [] where !entry.needsSync && entry.isFuel {
+                    if let id = entry.serverID, !there.contains(id) { context.delete(entry) }
+                }
                 for fill in list.records where !haveFills.contains(fill.id)
                     && !pendingDeletes.contains("/api/vehicles/\(vin)/fuel/\(fill.id)") {
                     let entry = FuelEntry(date: date(fill.date), liters: fill.liters?.value ?? 0, totalCost: fill.cost?.value,

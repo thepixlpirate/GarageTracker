@@ -122,6 +122,16 @@ export default function VehicleView(): ReactElement {
     void queryClient.invalidateQueries({ queryKey: ['reminders', vin] })
   }
 
+  // Live: what's logged in the app shows up here within seconds.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void queryClient.invalidateQueries({ queryKey: ['serviceVisits', vin] })
+      void queryClient.invalidateQueries({ queryKey: ['fuelRecords', vin] })
+      void queryClient.invalidateQueries({ queryKey: ['reminders', vin] })
+    }, 10_000)
+    return () => window.clearInterval(timer)
+  }, [queryClient, vin])
+
   if (garage.isLoading) {
     return (
       <div className="flex justify-center py-20" role="status" aria-label="Loading">

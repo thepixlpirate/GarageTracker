@@ -911,6 +911,21 @@ struct ServerModeCard: View {
                         .font(.rounded(13)).foregroundStyle(.secondary)
                 }
             }
+            HStack(spacing: 10) {
+                Button {
+                    Task { await app.syncGarageNow() }
+                } label: {
+                    Label(app.syncingGarage ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.rounded(14, .semibold)).foregroundStyle(Color.brand)
+                }
+                .buttonStyle(.plain)
+                .disabled(app.syncingGarage)
+                Spacer()
+                if let last = app.lastGarageSync {
+                    Text("Synced \(last.formatted(.relative(presentation: .named)))")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
+                }
+            }
             if app.serverCopy && !app.cloud.otherMembers().isEmpty {
                 Button {
                     Task {

@@ -15,7 +15,7 @@ export function useGarage() {
   return useQuery({
     queryKey: GARAGE_QUERY_KEY,
     queryFn: async () => (await api.get<DashboardResponse>('/dashboard', { params: { mine: true } })).data,
-    refetchInterval: 60_000,
+    refetchInterval: 10_000,
   })
 }
 

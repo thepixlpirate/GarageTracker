@@ -138,7 +138,59 @@ final class AppModel {
         configureTracking()
         drive.attach(localStore.mainContext, demo: false)
         phase = defaults.bool(forKey: Key.onboarded) ? .ready : .welcome
+        // Anything saved in the garage goes to the server and iCloud right away.
+        let garage = localStore.mainContext
+        NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
+            guard (note.object as? ModelContext) === garage else { return }
+            MainActor.assumeIsolated { self?.garageSaved() }
+        }
         Task { await refresh() }
+    }
+
+    // MARK: - Garage sync
+
+    /// When the garage last finished syncing (Settings > Sync now).
+    var lastGarageSync: Date?
+    var syncingGarage = false
+    @ObservationIgnored private var syncSoon: Task<Void, Never>?
+    @ObservationIgnored private var quietUntil = Date.distantPast
+
+    /// Send this phone's garage changes and bring in the website's, now.
+    func syncGarageNow() async {
+        guard !isDemo, !syncingGarage, phase == .ready else { return }
+        syncingGarage = true
+        defer {
+            syncingGarage = false
+            // The sync's own saves don't start another one.
+            quietUntil = Date().addingTimeInterval(3)
+        }
+        let context = localStore.mainContext
+        if cloudReady { await CarShares.sync(cloud: cloud, context: context, force: true) }
+        if let client, GarageChoice.decided(self) {
+            await GarageSync.run(client: client, context: context, force: true)
+            await ServerCopy.pullGarage(client: client, context: context, force: true, cloud: cloud)
+            if serverCopy { await CarShares.mirrorToServer(app: self, client: client, context: context) }
+            if let garage: Dashboard = try? await client.get("/api/dashboard?mine=true") {
+                if serverCopy {
+                    vehicles = garage.vehicles.filter { !$0.sharedWithMe }
+                } else {
+                    vehicles = garage.vehicles
+                    await ServerShared.update(garage.vehicles, client: client, context: context)
+                }
+            }
+        }
+        lastGarageSync = Date()
+    }
+
+    /// Something in the garage was saved: send it within a couple of seconds.
+    private func garageSaved() {
+        guard !isDemo, !syncingGarage, Date() > quietUntil, phase == .ready else { return }
+        syncSoon?.cancel()
+        syncSoon = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await self?.syncGarageNow()
+        }
     }
 
     /// "Get started": use the app on this phone, no server.
@@ -558,7 +610,8 @@ final class AppModel {
             await GarageChoice.check(app: self, client: client)
             if GarageChoice.decided(self) {
                 await GarageSync.run(client: client, context: localStore.mainContext)
-                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext, cloud: cloud)
+                lastGarageSync = Date()
             }
         } catch let error as APIError where error.status == 403 && error.message.localizedCaseInsensitiveContains("approval") {
             waitingForApproval = true
@@ -598,7 +651,8 @@ final class AppModel {
             await GarageChoice.check(app: self, client: client)
             if GarageChoice.decided(self) {
                 await GarageSync.run(client: client, context: localStore.mainContext)
-                await ServerCopy.pullGarage(client: client, context: localStore.mainContext)
+                await ServerCopy.pullGarage(client: client, context: localStore.mainContext, cloud: cloud)
+                lastGarageSync = Date()
                 await CarShares.mirrorToServer(app: self, client: client, context: localStore.mainContext)
             }
             await ServerCopy.syncPlaces(app: self, client: client)

@@ -42,9 +42,10 @@ enum GarageSync {
         UserDefaults.standard.set(list, forKey: deletesKey)
     }
 
-    /// Send what's changed. Runs at most every couple of minutes unless forced.
+    /// Send what's changed. Cheap when nothing has (it only sends what's new),
+    /// so it runs with every refresh while the app is open.
     static func run(client: APIClient, context: ModelContext, force: Bool = false) async {
-        guard !running, force || Date().timeIntervalSince(lastRun) > 120 else { return }
+        guard !running, force || Date().timeIntervalSince(lastRun) > 10 else { return }
         running = true
         defer { running = false; lastRun = Date() }
 
