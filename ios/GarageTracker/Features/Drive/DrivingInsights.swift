@@ -78,6 +78,14 @@ struct DrivingInsightsView: View {
                     Text(selectedDay.map { "\(firstName) • \($0.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))" } ?? "\(firstName) • \(periodTitle)")
                         .font(.rounded(14)).foregroundStyle(.secondary)
                         .contentTransition(.opacity)
+                    if selectedDay != nil {
+                        Button { pick(nil) } label: {
+                            Label(customRange == nil ? "Show the whole week" : "Show all the days", systemImage: "calendar")
+                                .font(.rounded(13, .semibold)).foregroundStyle(Color.brand)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 2)
+                    }
                 }
                 segmentPicker
                 if loading && drives.isEmpty && totalsOnly == nil {
@@ -94,6 +102,9 @@ struct DrivingInsightsView: View {
             }
             .padding(.horizontal, 15)
             .padding(.bottom, 30)
+            // Tapping a blank part of the page goes back to the whole week.
+            .contentShape(Rectangle())
+            .onTapGesture { if selectedDay != nil { pick(nil) } }
         }
         .refreshable { await load() }
         .background(Color.hubBackground)
