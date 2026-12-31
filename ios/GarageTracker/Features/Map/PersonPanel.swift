@@ -20,6 +20,7 @@ struct PersonPanelContent: View {
     @State private var lookingAt: Place?
     @State private var savingHere: Place?
     @State private var showingHere = false
+    @State private var iconTapAt = Date.distantPast
     @State private var placeAlertsVersion = 0
     @State private var lookVersion = 0
 
@@ -134,40 +135,40 @@ struct PersonPanelContent: View {
             Spacer(minLength: 0)
             if !isDriving, let place = savedPlaceHere {
                 // Tap to change how this place looks.
-                Button { lookingAt = place } label: {
-                    PlaceMarkerView(place: place, size: 72, version: lookVersion, personId: person.driver.userId)
-                        .frame(width: 84, height: 78)
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "pencil")
-                                .font(.rounded(9, .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 24, height: 24)
-                                .background(Color.brand, in: Circle())
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Change how \(place.name) looks")
+                // Only a real tap opens it: swiping over it scrolls the page.
+                PlaceMarkerView(place: place, size: 72, version: lookVersion, personId: person.driver.userId)
+                    .frame(width: 84, height: 78)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil")
+                            .font(.rounded(9, .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(Color.brand, in: Circle())
+                    }
+                    .contentShape(Rectangle())
+                    .deliberateTap { iconTapAt = Date(); lookingAt = place }
+                    .accessibilityLabel("Change how \(place.name) looks")
             } else if !isDriving, let name = person.atPlace, !person.isApproximate {
                 // They're at a place this phone's list doesn't have: save it
                 // here, then pick its picture.
-                Button {
-                    savingHere = Place(id: 0, name: name, latitude: person.latitude, longitude: person.longitude, radiusM: 152, notify: true)
-                } label: {
-                    GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
-                        .foregroundStyle(Color.brand)
-                        .frame(width: 59, height: 59)
-                        .background(Color.brand.opacity(0.12), in: Circle())
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "pencil")
-                                .font(.rounded(9, .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
-                                .background(Color.brand, in: Circle())
-                                .offset(x: 2, y: 2)
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Save \(name) and choose its picture")
+                GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 59, height: 59)
+                    .background(Color.brand.opacity(0.12), in: Circle())
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil")
+                            .font(.rounded(9, .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Color.brand, in: Circle())
+                            .offset(x: 2, y: 2)
+                    }
+                    .contentShape(Rectangle())
+                    .deliberateTap {
+                        iconTapAt = Date()
+                        savingHere = Place(id: 0, name: name, latitude: person.latitude, longitude: person.longitude, radiusM: 152, notify: true)
+                    }
+                    .accessibilityLabel("Save \(name) and choose its picture")
             } else {
                 GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
                     .foregroundStyle(Color.brand)
@@ -178,7 +179,12 @@ struct PersonPanelContent: View {
         .card()
         .contentShape(Rectangle())
         // A tap (not a scroll) opens the location page; the picture has its own button.
-        .onTapGesture { if !isDriving { showingHere = true } }
+        .deliberateTap {
+            // Not when the tap was on the picture (that opens its own screen).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                if !isDriving && Date().timeIntervalSince(iconTapAt) > 0.4 { showingHere = true }
+            }
+        }
         .sheet(isPresented: $showingHere) {
             let stop = currentStop ?? HistoryDay.Stop(latitude: person.latitude, longitude: person.longitude,
                                                       startedAt: person.timestamp, endedAt: Date(), placeName: person.atPlace)

@@ -333,3 +333,17 @@ enum FeatureFlag: String, CaseIterable, Identifiable {
 
     var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }
+
+extension View {
+    /// A tap that only counts when the finger doesn't move, so starting a
+    /// scroll or swipe on top of it scrolls instead of opening it.
+    func deliberateTap(_ action: @escaping () -> Void) -> some View {
+        simultaneousGesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global).onEnded { drag in
+                if abs(drag.translation.width) < 6 && abs(drag.translation.height) < 6 { action() }
+            }
+        )
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+    }
+}
