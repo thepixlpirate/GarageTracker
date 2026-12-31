@@ -322,8 +322,10 @@ async def devices_waiting(
 ) -> list[AppDeviceOut]:
     """Phones waiting for approval: your own, and everyone's for an admin."""
     user = _signed_in(current_user)
-    query = select(AppDevice, User).join(User, User.id == AppDevice.user_id).where(
-        AppDevice.approved.is_(False)
+    query = (
+        select(AppDevice, User)
+        .join(User, User.id == AppDevice.user_id)
+        .where(AppDevice.approved.is_(False))
     )
     if not acts_as_admin(user):
         query = query.where(AppDevice.user_id == user.id)

@@ -60,7 +60,12 @@ async def test_alert_recipients_round_trip(client, auth_headers):
 async def test_admin_can_remove_member(client, auth_headers, db_session):
     from tests._users import TEST_PASSWORD_HASH
 
-    gone = User(username="gone_member", email="gone@example.com", hashed_password=TEST_PASSWORD_HASH, is_active=True)
+    gone = User(
+        username="gone_member",
+        email="gone@example.com",
+        hashed_password=TEST_PASSWORD_HASH,
+        is_active=True,
+    )
     db_session.add(gone)
     await db_session.commit()
     resp = await client.delete(f"/api/app/members/{gone.id}", headers=auth_headers)

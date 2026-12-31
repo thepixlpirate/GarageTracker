@@ -1,3 +1,4 @@
+/// <reference types="geojson" />
 /**
  * A MapLibre street map in a div (GarageTracker): OpenFreeMap's free vector
  * map (or aerial photos), in the look picked under any map. Loaded on demand, so pages

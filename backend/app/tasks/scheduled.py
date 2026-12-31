@@ -31,11 +31,6 @@ from app.models import (
 from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.settings_service import SettingsService
 from app.tasks.livelink_tasks import (
-    check_device_offline_status,
-    check_firmware_updates,
-    check_session_timeouts,
-    finalize_pending_offlines,
-    generate_daily_summaries,
     prune_old_telemetry,
 )
 from app.utils.datetime_utils import to_naive_utc, utc_now
@@ -891,16 +886,6 @@ def start_scheduler() -> None:
         replace_existing=True,
     )
 
-    # Document expiration check at 9 AM
-    scheduler.add_job(
-        check_expiring_documents,
-        "cron",
-        hour=9,
-        minute=0,
-        id="check_expiring_documents",
-        replace_existing=True,
-    )
-
     # Odometer milestone check at 10 AM
     scheduler.add_job(
         check_odometer_milestones,
@@ -908,16 +893,6 @@ def start_scheduler() -> None:
         hour=10,
         minute=0,
         id="check_odometer_milestones",
-        replace_existing=True,
-    )
-
-    # DEF level check at 11 AM
-    scheduler.add_job(
-        check_def_levels,
-        "cron",
-        hour=11,
-        minute=0,
-        id="check_def_levels",
         replace_existing=True,
     )
 
@@ -952,71 +927,14 @@ def start_scheduler() -> None:
         replace_existing=True,
     )
 
-    # LiveLink tasks
-    scheduler.add_job(
-        check_session_timeouts,
-        "interval",
-        minutes=1,
-        id="check_session_timeouts",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        check_device_offline_status,
-        "interval",
-        minutes=5,
-        id="check_device_offline_status",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        finalize_pending_offlines,
-        "interval",
-        seconds=15,
-        id="finalize_pending_offlines",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        generate_daily_summaries,
-        "cron",
-        hour=1,
-        minute=0,
-        id="generate_daily_summaries",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        check_firmware_updates,
-        "cron",
-        hour=3,
-        minute=0,
-        id="check_firmware_updates",
-        replace_existing=True,
-    )
+    # Trim the location trail to the kept days at 4 AM (Settings > Keep the
+    # location trail).
     scheduler.add_job(
         prune_old_telemetry,
         "cron",
         hour=4,
         minute=0,
         id="prune_old_telemetry",
-        replace_existing=True,
-    )
-
-    # Auto-archive inactive vehicles at 5 AM (no-op when setting is 0)
-    scheduler.add_job(
-        auto_archive_inactive_vehicles,
-        "cron",
-        hour=5,
-        minute=0,
-        id="auto_archive_inactive_vehicles",
-        replace_existing=True,
-    )
-
-    # Periodic inspection reminders from the country profiles at 6 AM UTC
-    # (#211), before the 8 AM reminder notification check reads them.
-    scheduler.add_job(
-        sync_inspection_schedules,
-        "cron",
-        hour=6,
-        minute=0,
-        id="sync_inspection_schedules",
         replace_existing=True,
     )
 

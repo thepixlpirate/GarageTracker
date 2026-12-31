@@ -18,8 +18,6 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import delete
-
-from app.models.vehicle import Vehicle
 from tests.integration.routes.test_tire_event_markers import (
     D0,
     D1,
@@ -38,6 +36,8 @@ from tests.integration.routes.test_tire_event_markers import (
     _rows,
     _stored,
 )
+
+from app.models.vehicle import Vehicle
 
 
 @pytest.fixture(params=[DISTANCE, HOURS], ids=["distance", "hours"])

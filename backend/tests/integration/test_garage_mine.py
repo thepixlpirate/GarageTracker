@@ -18,7 +18,15 @@ from app.models.vehicle_share import VehicleShare
 
 async def _vehicle(db_session: AsyncSession, user_id: int, vin: str, name: str) -> None:
     db_session.add(
-        Vehicle(vin=vin, user_id=user_id, nickname=name, vehicle_type="Car", year=2020, make="Honda", model="Civic")
+        Vehicle(
+            vin=vin,
+            user_id=user_id,
+            nickname=name,
+            vehicle_type="Car",
+            year=2020,
+            make="Honda",
+            model="Civic",
+        )
     )
     await db_session.commit()
 
@@ -37,7 +45,11 @@ class TestGarageMine:
     ):
         admin_id = int(test_user["id"])
         other_id = int(non_admin_user["id"])
-        mine_vin, private_vin, shared_vin = "1HGCM82633A0GTM01", "1HGCM82633A0GTP02", "1HGCM82633A0GTS03"
+        mine_vin, private_vin, shared_vin = (
+            "1HGCM82633A0GTM01",
+            "1HGCM82633A0GTP02",
+            "1HGCM82633A0GTS03",
+        )
         try:
             await _vehicle(db_session, admin_id, mine_vin, "Admin truck")
             await _vehicle(db_session, other_id, private_vin, "Private car")

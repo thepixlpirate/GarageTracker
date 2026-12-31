@@ -209,8 +209,6 @@ async def lifespan(app: FastAPI):
             logger.warning("=" * 80)
 
     # Start scheduled background tasks (session timeouts, device offline detection, etc.)
-    from app.services.telegram_poller import telegram_poller
-    from app.tasks.livelink_tasks import start_mqtt_subscriber, stop_mqtt_subscriber
     from app.tasks.scheduled import start_scheduler, stop_scheduler
 
     if settings.maintenance_mode:
@@ -228,9 +226,6 @@ async def lifespan(app: FastAPI):
         logger.info("Shutting down MyGarage application (maintenance mode)...")
         return
 
-    from sqlalchemy.exc import SQLAlchemyError
-
-    from app.services import session_repair
     from app.services.settings_secrets import sweep_secret_settings
 
     # Encrypts leftover plaintext secrets and re-keys old ones. It logs and
@@ -249,26 +244,12 @@ async def lifespan(app: FastAPI):
             where,
         )
 
-    # After the maintenance-mode stop, since it writes. A failure keeps the
-    # list, so the next start tries again.
-    try:
-        async with get_db_context() as db:
-            await session_repair.recompute_pending_sessions(db)
-    except SQLAlchemyError:
-        logger.exception("Recomputing older Torque trips failed; the next start tries again")
-
+    # GarageTracker: no dongle broker (MQTT) or Telegram bot any more; the
+    # app does that work.
     start_scheduler()
-
-    await start_mqtt_subscriber()
-
-    # Always started: it watches its own switches (Settings > Notifications > Telegram).
-    await telegram_poller.start()
 
     yield
 
-    await telegram_poller.stop()
-    # Stop MQTT subscriber on shutdown
-    await stop_mqtt_subscriber()
     stop_scheduler()
     # After ingest stops, so nothing queues behind it: a notification still
     # being sent gets a few seconds to finish instead of dying with the loop.
@@ -413,120 +394,62 @@ async def api_health_check(request: Request):
 from app.routes import (
     address_book_fuel_prices_router,
     address_book_router,
-    analytics_router,
     attachments_router,
     backup_router,
-    brakes_router,
-    calendar_router,
-    compliance_router,
     country_profiles_router,
     dashboard_router,
-    def_router,
-    documents_router,
-    export_router,
-    external_vehicles_router,
-    financing_router,
     fuel_prices_router,
     fuel_router,
-    garage_assistant_router,
-    hours_router,
-    import_router,
-    insurance_router,
     maintenance_rules_router,
     maintenance_types_router,
-    notes_router,
     notifications_router,
     odometer_router,
     photos_router,
     recalls_router,
-    registration_certificate_router,
     reminder_packs_router,
     reminders_router,
-    reports_router,
     service_visits_router,
     settings_router,
-    spot_rental_billing_router,
-    spot_rental_router,
     supplies_router,
-    tax_router,
-    tires_router,
-    toll_tags_router,
-    toll_transactions_router,
-    vehicle_insurance_router,
     vehicle_supplies_router,
     vehicles_router,
     vendors_router,
-    vin_router,
     warranty_router,
-    window_sticker_router,
 )
 from app.routes.activity import router as activity_router
 from app.routes.app_devices import router as app_devices_router
 from app.routes.auth import router as auth_router
 from app.routes.family import router as family_router
 from app.routes.home_automation import router as home_automation_router
-from app.routes.livelink import router as livelink_ingest_router
 from app.routes.livelink_admin import router as livelink_admin_router
-from app.routes.livelink_vehicle import router as livelink_vehicle_router
 from app.routes.oidc import router as oidc_router
 from app.routes.pets_items import router as pets_items_router
 from app.routes.places import router as places_router
 from app.routes.poi import router as poi_router
 from app.routes.privacy import router as privacy_router
 from app.routes.profile import router as profile_router
-from app.routes.quick_entry import router as quick_entry_router
 from app.routes.safety import router as safety_router
-from app.routes.search import router as search_router
-from app.routes.torque import TorqueTokenRedactionFilter
-from app.routes.torque import router as torque_router
 from app.routes.traccar import TraccarIdentifierRedactionFilter
 from app.routes.traccar import router as traccar_router
 from app.routes.tracking import router as tracking_router
 from app.routes.vehicle_people import router as vehicle_people_router
-from app.routes.webhooks import router as webhooks_router
-from app.routes.widget import router as widget_router
-from app.routes.widget_keys import router as widget_keys_router
-from app.routes.widget_v2 import router as widget_v2_router
 
 app.include_router(auth_router)
 app.include_router(family_router)
 app.include_router(oidc_router)
-app.include_router(vin_router)
 app.include_router(vehicles_router)
 app.include_router(photos_router)
 app.include_router(fuel_router)
-app.include_router(garage_assistant_router)
-app.include_router(def_router)
 app.include_router(odometer_router)
-app.include_router(hours_router)
-app.include_router(documents_router)
-app.include_router(notes_router)
 app.include_router(dashboard_router)
-app.include_router(external_vehicles_router)
-app.include_router(export_router)
-app.include_router(import_router)
-app.include_router(financing_router)
-app.include_router(analytics_router)
 app.include_router(warranty_router)
-app.include_router(insurance_router)
-app.include_router(vehicle_insurance_router)
-app.include_router(reports_router)
-app.include_router(toll_tags_router)
-app.include_router(toll_transactions_router)
 app.include_router(recalls_router)
 app.include_router(fuel_prices_router)
 app.include_router(address_book_fuel_prices_router)
 app.include_router(settings_router)
 app.include_router(backup_router)
 app.include_router(attachments_router)
-app.include_router(tax_router)
-app.include_router(tires_router)
-app.include_router(brakes_router)
-app.include_router(spot_rental_router)
-app.include_router(spot_rental_billing_router)
 app.include_router(address_book_router)
-app.include_router(calendar_router)
-app.include_router(window_sticker_router)
 app.include_router(notifications_router)
 app.include_router(poi_router)
 app.include_router(vendors_router)
@@ -534,17 +457,11 @@ app.include_router(service_visits_router)
 app.include_router(reminders_router)
 app.include_router(reminder_packs_router)
 app.include_router(country_profiles_router)
-app.include_router(compliance_router)
-app.include_router(registration_certificate_router)
 app.include_router(maintenance_types_router)
 app.include_router(maintenance_rules_router)
 app.include_router(supplies_router)
 app.include_router(vehicle_supplies_router)
-app.include_router(livelink_ingest_router)
 app.include_router(livelink_admin_router)
-app.include_router(livelink_vehicle_router)
-app.include_router(torque_router)
-logging.getLogger("granian.access").addFilter(TorqueTokenRedactionFilter())
 app.include_router(traccar_router)
 app.include_router(tracking_router)
 app.include_router(profile_router)
@@ -554,15 +471,9 @@ app.include_router(safety_router)
 app.include_router(privacy_router)
 app.include_router(pets_items_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
-app.include_router(quick_entry_router)
-app.include_router(widget_router)
-app.include_router(widget_keys_router)
-app.include_router(widget_v2_router)
 app.include_router(home_automation_router)
 app.include_router(activity_router)
 app.include_router(vehicle_people_router)
-app.include_router(webhooks_router)
-app.include_router(search_router)
 
 
 # Serve static files (frontend build) in production
