@@ -1,95 +1,147 @@
-import { useState, useEffect, useCallback, type ReactElement } from 'react'
-import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
-import { Settings as SettingsIcon, Plug, Bell, HardDrive, Download, Server } from 'lucide-react'
-import SettingsSystemTab from '../components/tabs/SettingsSystemTab'
-import SettingsFilesTab from '../components/tabs/SettingsFilesTab'
-import SettingsIntegrationsTab from '../components/tabs/SettingsIntegrationsTab'
-import SettingsNotificationsTab from '../components/tabs/SettingsNotificationsTab'
-import SettingsBackupTab from '../components/tabs/SettingsBackupTab'
-import { SettingsProvider, useSettings } from '../contexts/SettingsContext'
-import { useCanManageInstance } from '../hooks/useCanManageInstance'
-import SubTabNav from '../components/SubTabNav'
-import SecretsStatusBanner from '../components/settings/SecretsStatusBanner'
+/**
+ * Settings, kept short: your family and their phones, which alerts go out,
+ * the server's own few choices (how long to keep the location trail,
+ * backups, Home Assistant), and you. Everything else is in the app.
+ */
+import { useEffect, useState, type ReactElement } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { ChevronRight, History, LogOut, Moon, Sun, User, Users } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import { SECRETS_STATUS_QUERY_KEY } from '../hooks/queries/useSecretsStatus'
+import { useThemePreference } from '../hooks/useThemePreference'
+import { livelinkService } from '../services/livelinkService'
+import PhoneAppCard from '../components/profile/PhoneAppCard'
+import FamilyManagementModal from '../components/modals/FamilyManagementModal'
+import SettingsBackupTab from '../components/tabs/SettingsBackupTab'
+import UnitPreferencesCard from '../components/settings/UnitPreferencesCard'
+import HomeAssistantCard from './hub/HomeAssistantCard'
+import { NotificationCards } from './hub/Safety'
+import { SettingsProvider } from '../contexts/SettingsContext'
 
-type TabType = 'system' | 'files' | 'integrations' | 'notifications' | 'backup'
+const TRAIL_CHOICES = [30, 60, 90, 180, 365, 730, 3650]
 
-function SettingsContent() {
-  const { t } = useTranslation('settings')
-  const [activeTab, setActiveTab] = useState<TabType>('system')
-  const { setCurrentTabId } = useSettings()
-  // Files, Notifications and Backup hold instance settings only.
-  const canManageInstance = useCanManageInstance()
+function trailLabel(days: number): string {
+  if (days >= 3650) return 'Keep it (10 years)'
+  if (days >= 365) return days === 365 ? '1 year' : `${days / 365} years`
+  return `${days} days`
+}
 
-  useEffect(() => {
-    setCurrentTabId(activeTab)
-  }, [activeTab, setCurrentTabId])
-
-  const tabs = [
-    { id: 'system', label: t('tabs.system'), icon: Server },
-    { id: 'files', label: t('tabs.fileManagement'), icon: HardDrive, visible: canManageInstance },
-    { id: 'integrations', label: t('tabs.integrations'), icon: Plug },
-    { id: 'notifications', label: t('tabs.notifications'), icon: Bell, visible: canManageInstance },
-    { id: 'backup', label: t('tabs.backupRestore'), icon: Download, visible: canManageInstance },
-  ]
-
+function Section({ title, children }: { title: string; children: React.ReactNode }): ReactElement {
   return (
-    <div className="min-h-screen bg-garage-bg">
-      {/* Header */}
-      <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] pt-7">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-(--accent-solid) text-(--accent-on-solid) shadow-accent">
-            <SettingsIcon className="h-6 w-6" />
-          </span>
-          <div>
-            <h1 className="font-display text-[clamp(30px,3.4vw,42px)] font-bold text-garage-text">{t('title')}</h1>
-            <p className="text-sm text-garage-text-muted">{t('subtitle')}</p>
-          </div>
-        </div>
+    <section className="space-y-3">
+      <h2 className="px-1 text-sm font-extrabold tracking-[0.08em] text-text-mute uppercase">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function TrailCard(): ReactElement {
+  const [days, setDays] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    livelinkService.getSettings().then((s) => setDays(s.telemetry_retention_days)).catch(() => setDays(null))
+  }, [])
+  const save = async (next: number): Promise<void> => {
+    setSaving(true)
+    try {
+      const updated = await livelinkService.updateSettings({ telemetry_retention_days: next })
+      setDays(updated.telemetry_retention_days)
+      toast.success('Saved')
+    } catch {
+      toast.error("Couldn't save that. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-card border border-border bg-surface p-4">
+      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)"><History size={18} aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <label htmlFor="trail-days" className="block font-bold">Keep the location trail</label>
+        <p className="text-sm text-text-mute">Where everyone went, point by point. Drives, garage records and SOS logs are always kept.</p>
       </div>
-
-      {/* Unreadable secrets or no usable key. Its endpoint is admin-only, so a
-          non-admin doesn't mount it: no request, no 403. */}
-      {canManageInstance && <SecretsStatusBanner />}
-
-      {/* Tabs — same responsive pattern as vehicle sub-tabs (icon-only on mobile) */}
-      <SubTabNav
-        tabs={tabs}
-        activeTab={activeTab}
-        onTabChange={(id: string) => setActiveTab(id as TabType)}
-        label={t('tabs.sections')}
-      />
-
-      {/* Tab Content */}
-      <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] py-7">
-        {activeTab === 'system' && <SettingsSystemTab />}
-        {activeTab === 'files' && <SettingsFilesTab />}
-        {activeTab === 'integrations' && <SettingsIntegrationsTab />}
-        {activeTab === 'notifications' && <SettingsNotificationsTab />}
-        {activeTab === 'backup' && <SettingsBackupTab />}
-      </div>
+      <select
+        id="trail-days"
+        value={days ?? ''}
+        disabled={days == null || saving}
+        onChange={(e) => void save(parseInt(e.target.value, 10))}
+        className="rounded-control border border-border bg-surface-2 px-3 py-2 text-sm font-semibold"
+      >
+        {days != null && !TRAIL_CHOICES.includes(days) ? <option value={days}>{days} days</option> : null}
+        {TRAIL_CHOICES.map((d) => <option key={d} value={d}>{trailLabel(d)}</option>)}
+      </select>
     </div>
   )
 }
 
 export default function Settings(): ReactElement {
-  const { refreshPublicSettings } = useAuth()
-  const queryClient = useQueryClient()
+  const { isAdmin, logout, authMode } = useAuth()
+  const { theme, toggleTheme } = useThemePreference()
+  const navigate = useNavigate()
+  const [people, setPeople] = useState(false)
 
-  // Any tab's save can change a public setting (read all over the app) or
-  // re-enter a secret (the banner). The public refresh is awaited, so the
-  // new values are in place before the save reports done; a non-admin has
-  // no banner mounted, so the invalidation asks for nothing.
-  const handleSaved = useCallback(async (): Promise<void> => {
-    void queryClient.invalidateQueries({ queryKey: SECRETS_STATUS_QUERY_KEY })
-    await refreshPublicSettings()
-  }, [queryClient, refreshPublicSettings])
+  const signOut = async (): Promise<void> => {
+    if (await logout()) navigate('/login')
+    else toast.error("Couldn't sign out. Try again.")
+  }
 
   return (
-    <SettingsProvider onSaved={handleSaved}>
-      <SettingsContent />
+    <SettingsProvider>
+      <div className="mx-auto max-w-[900px] space-y-9 px-[clamp(16px,3vw,36px)] py-7">
+        <h1 className="font-display text-[clamp(30px,3.6vw,42px)] font-bold">Settings</h1>
+
+        <Section title="Family">
+          {isAdmin ? (
+            <button type="button" onClick={() => setPeople(true)} className="ui-focus-ring flex w-full items-center gap-3 rounded-card border border-border bg-surface p-4 text-left hover:bg-surface-2">
+              <span className="flex h-10 w-10 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)"><Users size={18} aria-hidden /></span>
+              <div className="flex-1">
+                <p className="font-bold">People on this server</p>
+                <p className="text-sm text-text-mute">Add family members, reset a password or remove someone</p>
+              </div>
+              <ChevronRight size={18} aria-hidden className="text-text-mute" />
+            </button>
+          ) : null}
+          <PhoneAppCard />
+        </Section>
+
+        <Section title="Alerts">
+          <NotificationCards />
+        </Section>
+
+        {isAdmin ? (
+          <Section title="Server">
+            <TrailCard />
+            <HomeAssistantCard />
+            <div className="rounded-card border border-border bg-surface p-4">
+              <SettingsBackupTab />
+            </div>
+          </Section>
+        ) : null}
+
+        <Section title="You">
+          <Link to="/profile" className="ui-focus-ring flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-surface-2">
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)"><User size={18} aria-hidden /></span>
+            <div className="flex-1">
+              <p className="font-bold">Your profile</p>
+              <p className="text-sm text-text-mute">Name, photo, how you look on the map, and sharing your location</p>
+            </div>
+            <ChevronRight size={18} aria-hidden className="text-text-mute" />
+          </Link>
+          <UnitPreferencesCard />
+          <button type="button" onClick={toggleTheme} className="ui-focus-ring flex w-full items-center gap-3 rounded-card border border-border bg-surface p-4 text-left hover:bg-surface-2">
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)">{theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}</span>
+            <p className="flex-1 font-bold">{theme === 'dark' ? 'Dark look' : 'Light look'}</p>
+            <span className="text-sm font-semibold text-(--accent-fg)">Switch</span>
+          </button>
+          {authMode !== 'none' ? (
+            <button type="button" onClick={() => void signOut()} className="ui-focus-ring flex w-full items-center gap-3 rounded-card border border-border bg-surface p-4 text-left font-bold text-danger hover:bg-surface-2">
+              <LogOut size={18} aria-hidden /> Sign out
+            </button>
+          ) : null}
+        </Section>
+
+        <FamilyManagementModal isOpen={people} onClose={() => setPeople(false)} />
+      </div>
     </SettingsProvider>
   )
 }

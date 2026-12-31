@@ -7,7 +7,6 @@ import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AccentProvider } from './contexts/AccentContext'
 import ProtectedRoute from './components/ProtectedRoute'
-import { useAuth } from './contexts/AuthContext'
 import Layout from './components/Layout'
 import InstallPrompt from './components/InstallPrompt'
 import AppToaster from './components/AppToaster'
@@ -26,29 +25,16 @@ import OIDCSuccess from './pages/OIDCSuccess'
 import LinkAccount from './pages/LinkAccount'
 
 // Lazy load all other pages for performance
-const Dashboard = lazy(() => import('./pages/Dashboard'))
 const SharedLocation = lazy(() => import('./pages/SharedLocation'))
 const WallDisplay = lazy(() => import('./pages/wall/WallDisplay'))
-const AddressBook = lazy(() => import('./pages/AddressBook'))
-const Supplies = lazy(() => import('./pages/Supplies'))
-const Insurance = lazy(() => import('./pages/Insurance'))
-const POIFinder = lazy(() => import('./pages/POIFinder'))
-const Calendar = lazy(() => import('./pages/Calendar'))
-const VehicleDetail = lazy(() => import('./pages/VehicleDetail'))
-const WindowStickerTest = lazy(() => import('./pages/WindowStickerTest'))
-const Analytics = lazy(() => import('./pages/Analytics'))
-const GarageAnalytics = lazy(() => import('./pages/GarageAnalytics'))
-const Settings = lazy(() => import('./pages/Settings'))
-const About = lazy(() => import('./pages/About'))
-const TrackTest = lazy(() => import('./pages/TrackTest'))
-const DriverProfile = lazy(() => import('./pages/DriverProfile'))
-const Places = lazy(() => import('./pages/Places'))
-const Timeline = lazy(() => import('./pages/Timeline'))
-const Circles = lazy(() => import('./pages/Circles'))
 const FamilyMap = lazy(() => import('./pages/hub/FamilyMap'))
+const Garage = lazy(() => import('./pages/garage/Garage'))
+const VehicleView = lazy(() => import('./pages/garage/VehicleView'))
+const ActivityFeed = lazy(() => import('./pages/hub/ActivityFeed'))
+const DrivingWeek = lazy(() => import('./pages/hub/Activity'))
 const DrivingReport = lazy(() => import('./pages/hub/DrivingReport'))
-const Safety = lazy(() => import('./pages/hub/Safety'))
-const Activity = lazy(() => import('./pages/hub/Activity'))
+const Settings = lazy(() => import('./pages/Settings'))
+const DriverProfile = lazy(() => import('./pages/DriverProfile'))
 
 // Dev-only primitive gallery. `import.meta.env.DEV` is statically replaced at
 // build time, so Rollup drops this chunk entirely from production bundles —
@@ -71,11 +57,6 @@ function PreferenceSyncProvider({ children }: { children: React.ReactNode }) {
   useThemeSync()
   useDateFormatSync()
   return <>{children}</>
-}
-
-function FamilyRedirect() {
-  const { isAdmin } = useAuth()
-  return <Navigate to={isAdmin ? '/settings' : '/'} replace />
 }
 
 function App() {
@@ -107,32 +88,20 @@ function App() {
                   <Route path="/quick-entry" element={<Navigate to="/" replace />} />
 
                   <Route path="/" element={<Layout />}>
+                    {/* The same four tabs as the app. */}
                     <Route index element={<FamilyMap />} />
-                    <Route path="garage" element={<Dashboard />} />
-                    <Route path="analytics" element={<GarageAnalytics />} />
-                    <Route path="calendar" element={<Calendar />} />
-                    <Route path="address-book" element={<AddressBook />} />
-                    <Route path="supplies" element={<Supplies />} />
-                    <Route path="insurance" element={<Insurance />} />
-                    <Route path="poi-finder" element={<POIFinder />} />
-                    {/* The old Shop Finder page; Find POI replaced it. Kept for bookmarks. */}
-                    <Route path="shop-finder" element={<Navigate to="/poi-finder" replace />} />
-                    <Route path="vin-demo" element={<Navigate to="/about" replace />} />
-                    <Route path="vehicles/:vin" element={<VehicleDetail />} />
-                    <Route path="vehicles/:vin/window-sticker-test" element={<WindowStickerTest />} />
-                    <Route path="vehicles/:vin/analytics" element={<Analytics />} />
-                    <Route path="settings" element={<Settings />} />
-                    <Route path="about" element={<About />} />
-                    <Route path="track" element={<TrackTest />} />
-                    <Route path="profile" element={<DriverProfile />} />
-                    <Route path="places" element={<Places />} />
-                    <Route path="timeline" element={<Timeline />} />
-                    <Route path="circles" element={<Circles />} />
-                    <Route path="map" element={<Navigate to="/" replace />} />
+                    <Route path="garage" element={<Garage />} />
+                    <Route path="vehicles/:vin" element={<VehicleView />} />
+                    <Route path="activity" element={<ActivityFeed />} />
+                    <Route path="activity/driving" element={<DrivingWeek />} />
                     <Route path="driving/:userId" element={<DrivingReport />} />
-                    <Route path="safety" element={<Safety />} />
-                    <Route path="activity" element={<Activity />} />
-                    <Route path="family" element={<FamilyRedirect />} />
+                    <Route path="settings" element={<Settings />} />
+                    <Route path="profile" element={<DriverProfile />} />
+                    {/* Old pages from before the rebuild: send bookmarks somewhere useful. */}
+                    <Route path="safety" element={<Navigate to="/activity" replace />} />
+                    <Route path="map" element={<Navigate to="/" replace />} />
+                    <Route path="family" element={<Navigate to="/settings" replace />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
                 </Route>
               </Routes>

@@ -15,7 +15,7 @@ import { Avatar } from './FamilyMap'
 import { ago } from './hubFormat'
 import HomeAssistantCard from './HomeAssistantCard'
 
-function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): ReactElement {
+export function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): ReactElement {
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => {
     if (event.latitude == null || event.longitude == null) return
@@ -77,7 +77,7 @@ const SWITCHES: { group: string; rows: { key: keyof AlertSettings; title: string
   ] },
 ]
 
-function NotificationCards(): ReactElement {
+export function NotificationCards(): ReactElement {
   const { isAdmin } = useAuth()
   const settings = useQuery({ queryKey: ['hub', 'alert-settings'], queryFn: () => familyHubService.alertSettings(), retry: false })
   const [local, setLocal] = useState<AlertSettings | null>(null)

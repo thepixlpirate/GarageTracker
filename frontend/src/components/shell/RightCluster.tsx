@@ -4,9 +4,6 @@ import { LogOut, Moon, Sun, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Avatar, Badge, IconButton } from '../ui'
-import NavSearch from './NavSearch'
-import NotificationBell from './NotificationBell'
-import QuickSettingsDrawer from './QuickSettingsDrawer'
 import { useThemePreference } from '../../hooks/useThemePreference'
 import { useAuth } from '../../contexts/AuthContext'
 import { profileService, PROFILE_UPDATED_EVENT } from '../../services/profileService'
@@ -63,23 +60,20 @@ export default function RightCluster() {
 
   return (
     <div className="flex items-center gap-2">
-      <NavSearch placeholder={t('search')} className="max-md:hidden w-[260px]" />
       <IconButton
         icon={theme === 'dark' ? Sun : Moon}
         label={t('themeToggle')}
         variant="surface"
         onClick={toggleTheme}
       />
-      <NotificationBell />
-      <QuickSettingsDrawer />
       {authMode !== 'none' &&
         (isAuthenticated && user ? (
           <div className="flex items-center gap-2 border-l border-border pl-2">
             {/* GarageTracker: the account circle opens My driver profile. */}
             <Link
-              to="/profile"
-              aria-label="My driver profile"
-              title="My driver profile"
+              to="/settings"
+              aria-label="Settings"
+              title="Settings"
               className="ui-focus-ring flex h-11 w-11 items-center justify-center rounded-full"
             >
               <Avatar name={shownName ?? user.username} src={photoUrl ? withBase(photoUrl) : undefined} size="md" />

@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Info, Settings } from 'lucide-react'
 import Logo from './Logo'
 import { useNavItems } from './useNavItems'
 import { useAppVersion } from '../../hooks/useAppVersion'
@@ -58,7 +57,6 @@ export default function SideNav() {
           <nav aria-label={t('mainNav')} className="space-y-5 [@media(max-height:820px)]:space-y-3">
             {groups.map((g) => (
               <div key={g.labelKey}>
-                <div className="mb-1.5 px-2.5 text-xs font-extrabold tracking-[0.08em] text-text-mute uppercase [@media(max-height:820px)]:mb-0.5">{t(g.labelKey)}</div>
                 <div className="space-y-0.5">
                   {g.items.map((item) => (
                     <Row key={item.to} item={item} label={t(item.labelKey)} />
@@ -67,11 +65,7 @@ export default function SideNav() {
               </div>
             ))}
           </nav>
-          <div className="mt-5 space-y-0.5 border-t border-hair pt-3 [@media(max-height:820px)]:mt-3">
-            <Row item={{ to: '/settings', icon: Settings, labelKey: 'nav:settings' }} label={t('settings')} />
-            <Row item={{ to: '/about', icon: Info, labelKey: 'nav:about' }} label={t('about')} />
-            {version ? <div className="px-2.5 pt-2 text-xs text-text-mute">v{version}</div> : null}
-          </div>
+          {version ? <div className="mt-5 border-t border-hair px-2.5 pt-3 text-xs text-text-mute">v{version}</div> : null}
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-(--color-nav) to-transparent" />
       </div>
