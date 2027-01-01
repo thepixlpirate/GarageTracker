@@ -130,7 +130,7 @@ struct DongleView: View {
                         }
                     }
                 } footer: {
-                    Text("Trips start and stop by themselves with the car, and GarageTracker remembers where you parked.")
+                    Text("Trips start and stop by themselves with the car, and each one is saved.")
                 }
             }
         }

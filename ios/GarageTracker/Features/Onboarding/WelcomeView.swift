@@ -43,7 +43,7 @@ struct WelcomeView: View {
                     VStack(spacing: 10) {
                         Feature(symbol: "wrench.and.screwdriver.fill", tint: Color.brand, title: "Service and fuel", text: "Maintenance logs, fuel, and service reminders.")
                         Feature(symbol: "engine.combustion.fill", tint: .purple, title: "Live engine data", text: "Check-engine codes and live readings with an OBD2 dongle.")
-                        Feature(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", tint: .teal, title: "Every drive logged", text: "Each trip recorded, and exactly where you parked.")
+                        Feature(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", tint: .teal, title: "Every drive logged", text: "Each trip recorded, with its route and speed.")
                         Feature(symbol: "person.3.fill", tint: .green, title: "Family map and safety", text: "See each other on the map, arrival alerts, and SOS.")
                     }
                     .padding(.horizontal, 16)

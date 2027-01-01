@@ -16,7 +16,6 @@ struct GarageTrackerWidgets: WidgetBundle {
         FamilyWidget()
         FamilyGlanceWidget()
         UpNextWidget()
-        ParkedWidget()
         DriveLiveActivity()
     }
 }
@@ -886,60 +885,5 @@ struct UpNextView: View {
         .widgetURL(pick.map { WidgetLink.car($0.0.id) } ?? WidgetLink.garage)
         .fontDesign(.rounded)
         .containerBackground(for: .widget) { Color(.systemBackground) }
-    }
-}
-
-// MARK: - Parked
-
-struct ParkedWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ParkedWidget", provider: StaticProvider()) { entry in
-            ParkedWidgetView(snapshot: entry.snapshot)
-        }
-        .configurationDisplayName("Where I parked")
-        .description("The pin you dropped on the map, and how long ago.")
-        .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
-    }
-}
-
-struct ParkedWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let snapshot: WidgetSnapshot
-
-    private var spot: WidgetSnapshot.Parked? { snapshot.parked?.first }
-
-    var body: some View {
-        Group {
-            switch family {
-            case .accessoryInline:
-                if let spot { Text("\(Image(systemName: "mappin.circle")) \(spot.place)") } else { Text("No pin yet") }
-            case .accessoryRectangular:
-                VStack(alignment: .leading, spacing: 1) {
-                    Label(spot?.carTitle ?? "My pin", systemImage: "mappin.circle.fill").font(.headline)
-                    Text(spot?.place ?? "Tap the pin button on the map").lineLimit(1)
-                    if let spot { Text(spot.since, style: .relative).foregroundStyle(.secondary) }
-                }
-            default:
-                VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: "mappin.circle.fill")
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Spacer(minLength: 0)
-                    Text(spot?.carTitle ?? "My pin").font(rounded(13, .bold)).foregroundStyle(.white.opacity(0.85))
-                    Text(spot?.place ?? "Tap the pin button on the map")
-                        .font(rounded(16, .bold)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
-                    if let spot {
-                        Text(spot.since, style: .relative).font(rounded(12)).foregroundStyle(.white.opacity(0.8))
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            }
-        }
-        .widgetURL(URL(string: "garagetracker://map"))
-        .fontDesign(.rounded)
-        .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color(red: 0.30, green: 0.52, blue: 0.90), Color(red: 0.11, green: 0.17, blue: 0.27)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
     }
 }

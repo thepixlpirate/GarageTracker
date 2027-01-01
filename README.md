@@ -88,7 +88,6 @@ recalls and live engine data from a cheap OBD2 dongle.
 - Replay any drive, starting right where something happened
 - Weekly family driving report
 - **OBD2 dongle** (optional): live engine data and check-engine codes in plain English
-- Remembers where you parked
 
 </td>
 </tr>
@@ -104,8 +103,8 @@ recalls and live engine data from a cheap OBD2 dongle.
 <td valign="top">
 
 ### Everywhere on your iPhone
-- Widgets for people, what's due, fill-ups and where you parked
-- Siri: *"Where is Sam?"*, *"Log gas"*, *"Where did I park?"*
+- Widgets for people, what's due, and fill-ups
+- Siri: *"Where is Sam?"*, *"Log gas"*
 - Works offline with everyone's last known spot
 
 </td>

@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 // Siri and the Shortcuts app: "Where's Sam?", "Log gas", "When's my next
-// oil change?", "Where did I park?". Answers come from what this phone
+// oil change?". Answers come from what this phone
 // already has (the same data the widgets use), so nothing goes anywhere new.
 
 struct FamilyPersonEntity: AppEntity {
@@ -63,20 +63,6 @@ struct NextServiceIntent: AppIntent {
     }
 }
 
-struct WhereDidIParkIntent: AppIntent {
-    static let title: LocalizedStringResource = "Where did I park?"
-    static let description = IntentDescription("Says where your vehicle is parked.")
-    static let openAppWhenRun = false
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let spot = WidgetSnapshot.load()?.parked?.first else {
-            return .result(dialog: "I don't have a parked spot saved yet.")
-        }
-        let ago = spot.since.formatted(.relative(presentation: .named))
-        return .result(dialog: "\(spot.carTitle) is parked: \(spot.place), since \(ago).")
-    }
-}
-
 struct LogGasIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a fill-up"
     static let description = IntentDescription("Opens GarageTracker to log a fill-up and scan the receipt.")
@@ -124,12 +110,6 @@ struct GarageTrackerShortcuts: AppShortcutsProvider {
             phrases: ["What's due in \(.applicationName)", "When's my next oil change in \(.applicationName)"],
             shortTitle: "What's due next?",
             systemImageName: "wrench.and.screwdriver.fill"
-        )
-        AppShortcut(
-            intent: WhereDidIParkIntent(),
-            phrases: ["Where did I park in \(.applicationName)", "Find my car in \(.applicationName)"],
-            shortTitle: "Where did I park?",
-            systemImageName: "parkingsign.circle.fill"
         )
         AppShortcut(
             intent: LogServiceIntent(),

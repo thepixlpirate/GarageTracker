@@ -16,7 +16,7 @@ that make money from where you go. This page explains exactly what happens to yo
 ## What stays on your iPhone
 
 Your vehicles and their photos, service records, fill-ups, reminders, documents, recorded drives
-(routes), where you parked, emergency contacts, place pictures and the numbers read from an OBD2
+(routes), emergency contacts, place pictures and the numbers read from an OBD2
 plug-in. Deleting the app, or tapping **Settings > Privacy and security > Delete everything**,
 deletes them.
 

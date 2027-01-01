@@ -8,7 +8,7 @@ import UserNotifications
 
 /// Joins the OBD2 dongle, the phone's GPS and the garage on this phone:
 /// records each drive as a trip, keeps fuel level and odometer up to date,
-/// remembers where you parked, and warns about low fuel and check-engine codes.
+/// and warns about low fuel and check-engine codes.
 @MainActor
 @Observable
 final class DriveService {

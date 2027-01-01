@@ -56,7 +56,6 @@ YOUR GARAGE
 
 PETS AND THINGS
 • Pet profiles, and a missing-pet alert for your group
-• Remember where you parked
 
 OUR PRIVACY PROMISE
 • No ads, ever

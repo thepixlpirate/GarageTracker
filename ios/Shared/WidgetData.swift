@@ -46,17 +46,8 @@ struct WidgetSnapshot: Codable {
         let spentThisMonth: Double
     }
 
-    /// The pin dropped on the map (like where you parked).
-    struct Parked: Codable, Hashable {
-        let carId: String
-        let carTitle: String
-        let place: String
-        let since: Date
-    }
-
     var people: [Person] = []
     var cars: [Car] = []
-    var parked: [Parked]? = nil
     var spentThisMonth: Double = 0
     var currencyCode: String = "USD"
     var groupName: String = "Family"

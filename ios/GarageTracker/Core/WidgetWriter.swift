@@ -8,7 +8,6 @@ import WidgetKit
 @MainActor
 enum WidgetWriter {
     private static var last: (people: [WidgetSnapshot.Person], cars: [WidgetSnapshot.Car])?
-    private static var lastParked: [WidgetSnapshot.Parked]?
 
     /// "4.2 mi", "350 ft", "12 km".
     private static func away(_ meters: Double) -> String {
@@ -61,16 +60,10 @@ enum WidgetWriter {
             )
         }
         snapshot.spentThisMonth = snapshot.cars.reduce(0) { $0 + $1.spentThisMonth }
-        // The pin you dropped on the map (vehicles aren't on the map).
-        snapshot.parked = ParkingPin.current.map { pin in
-            [WidgetSnapshot.Parked(carId: "pin", carTitle: "My pin",
-                                   place: parkedPlace(lat: pin.latitude, lon: pin.longitude, places: app.places), since: pin.at)]
-        }
         snapshot.save()
 
-        if last?.people != snapshot.people || last?.cars != snapshot.cars || lastParked != snapshot.parked {
+        if last?.people != snapshot.people || last?.cars != snapshot.cars {
             last = (snapshot.people, snapshot.cars)
-            lastParked = snapshot.parked
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -87,22 +80,6 @@ enum WidgetWriter {
             life: reminder.lifeLeft(odometerKm: car.odometerKm),
             status: status == .overdue ? "overdue" : status == .soon ? "soon" : "good"
         )
-    }
-
-    /// "At Home", a street, or "Parked spot" until the street is looked up.
-    private static func parkedPlace(lat: Double, lon: Double, places: [Place]) -> String {
-        let spot = CLLocation(latitude: lat, longitude: lon)
-        if let place = places.first(where: { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: spot) <= Double(max($0.radiusM, 75)) }) {
-            return "At \(place.name)"
-        }
-        let key = String(format: "parked.addr.%.4f,%.4f", lat, lon)
-        if let saved = UserDefaults.standard.string(forKey: key) { return saved }
-        Task {
-            if let line = await SafetyCenter.addressLine(for: spot) {
-                UserDefaults.standard.set(line.split(separator: ",").first.map(String.init) ?? line, forKey: key)
-            }
-        }
-        return "Parked spot"
     }
 
     private static func status(_ person: LivePerson) -> String {

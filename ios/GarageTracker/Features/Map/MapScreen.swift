@@ -29,10 +29,6 @@ struct MapScreen: View {
 
     @AppStorage("map.look") private var look = MapLook.standard.rawValue
     @AppStorage("map.showPlaces") private var showPlaces = true
-    /// The one spot pinned with the pin button (kept only on this phone).
-    @AppStorage(ParkingPin.key) private var pinData = Data()
-    @State private var pinOpen = false
-    @State private var pinProblem = false
     @AppStorage("map.showItems") private var showItems = true
     @AppStorage("map.businesses") private var businesses = false
     @AppStorage("map.placeSuggestions") private var showSuggestions = true
@@ -48,7 +44,6 @@ struct MapScreen: View {
         return app.peopleOnMap.filter { members.contains($0.driver.userId) }
     }
 
-    private var parkingPin: ParkingPin? { ParkingPin.decode(pinData) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -99,7 +94,6 @@ struct MapScreen: View {
                 HStack(alignment: .bottom) {
                     if app.safety.lastSent.map({ $0.resolvedAt == nil }) == true { sosPill }
                     Spacer()
-                    pinButton
                 }
                 }
             }
@@ -248,16 +242,6 @@ struct MapScreen: View {
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: selectedPerson?.id)
         .fontDesign(.rounded)
-        .sheet(isPresented: $pinOpen) {
-            ParkingPinCard()
-                .presentationDetents([.height(250)])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(250)))
-        }
-        .alert("Can't find where you are yet", isPresented: $pinProblem) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Give it a moment and try again. You can also press and hold anywhere on the map to pick a spot.")
-        }
         .sheet(item: $dropped) { pin in
             DroppedPinCard(pin: pin) {
                 dropped = nil
@@ -351,14 +335,6 @@ struct MapScreen: View {
                         }
                     }
                 }
-            }
-            if let pin = parkingPin {
-                Annotation("Your pin", coordinate: pin.coordinate, anchor: .bottom) {
-                    Button { pinOpen = true } label: { ParkingPinMarker() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Your pin, dropped \(Format.ago(pin.at))")
-                }
-                .annotationTitles(.hidden)
             }
             if showItems {
                 ForEach(app.items.filter { $0.coordinate != nil }) { item in
@@ -522,40 +498,6 @@ struct MapScreen: View {
         }
         .background(.regularMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-    }
-
-    /// Bottom right: drop a pin where you're standing, or go back to your pin.
-    private var pinButton: some View {
-        let has = parkingPin != nil
-        return Button {
-            if let pin = parkingPin {
-                focus(on: pin.coordinate)
-                pinOpen = true
-            } else {
-                dropPinHere()
-            }
-        } label: {
-            Image(systemName: has ? "mappin" : "mappin.and.ellipse")
-                .font(.rounded(19, .semibold))
-                .foregroundStyle(has ? .white : Color.brand)
-                .frame(width: 52, height: 52)
-                .background {
-                    if has { Circle().fill(Color.brand) } else { Circle().fill(.regularMaterial) }
-                }
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(has ? "Go to your pin" : "Drop a pin where you are")
-    }
-
-    private func dropPinHere() {
-        guard let here = CLLocationManager().location?.coordinate else {
-            pinProblem = true
-            return
-        }
-        ParkingPin.save(ParkingPin(coordinate: here))
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        focus(on: here)
     }
 
     private func toolButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -809,100 +751,6 @@ private struct MarkerLabel: View {
     }
 }
 
-/// Your pin on the map: a blue map pin with a white dot.
-struct ParkingPinMarker: View {
-    var body: some View {
-        VStack(spacing: -3) {
-            ZStack {
-                Circle().fill(Color.brand)
-                Image(systemName: "mappin").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
-            }
-            .frame(width: 36, height: 36)
-            .overlay(Circle().stroke(.white, lineWidth: 3))
-            Triangle().fill(.white).frame(width: 12, height: 8)
-        }
-        .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
-    }
-}
-
-/// The card for your pin: where it is, how long ago, and buttons to walk
-/// back to it, move it to where you are now, or take it off the map.
-struct ParkingPinCard: View {
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage(ParkingPin.key) private var pinData = Data()
-    @State private var title: String?
-    @State private var distance: String?
-
-    private var pin: ParkingPin? { ParkingPin.decode(pinData) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Your pin").font(.rounded(20, .bold))
-                    if let pin {
-                        Label(title.map { "\($0) · \(Format.ago(pin.at))" } ?? "Dropped \(Format.ago(pin.at))",
-                              systemImage: "mappin.circle")
-                            .foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    if let distance {
-                        Label(distance, systemImage: "figure.walk").foregroundStyle(.secondary)
-                    }
-                }
-                .font(.rounded(14))
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.headline).padding(10)
-                        .background(Circle().fill(.quaternary))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
-            }
-            Button {
-                guard let pin else { return }
-                let item = MKMapItem(placemark: MKPlacemark(coordinate: pin.coordinate))
-                item.name = "My pin"
-                item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-            } label: {
-                Label("Walk back to it", systemImage: "figure.walk").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            HStack(spacing: 12) {
-                Button {
-                    if let here = CLLocationManager().location?.coordinate {
-                        ParkingPin.save(ParkingPin(coordinate: here))
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        dismiss()
-                    }
-                } label: {
-                    Label("Move here", systemImage: "location.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button(role: .destructive) {
-                    ParkingPin.save(nil)
-                    dismiss()
-                } label: {
-                    Label("Remove", systemImage: "trash").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .controlSize(.large)
-        .padding(16)
-        .task(id: pin?.at) {
-            guard let pin else { return }
-            let spot = CLLocation(latitude: pin.latitude, longitude: pin.longitude)
-            if let me = CLLocationManager().location {
-                let meters = me.distance(from: spot)
-                distance = meters < 40 ? "You're here" : "\(Format.distance(km: meters / 1000)) away"
-            }
-            if let place = try? await CLGeocoder().reverseGeocodeLocation(spot).first {
-                let street = [place.subThoroughfare, place.thoroughfare].compactMap { $0 }.joined(separator: " ")
-                title = street.isEmpty ? (place.name ?? place.locality) : street
-            }
-        }
-    }
-}
 
 struct PersonMarker: View {
     let person: LivePerson
