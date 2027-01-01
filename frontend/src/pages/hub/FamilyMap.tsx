@@ -269,13 +269,10 @@ function PersonCard({ person, sos, metric, onBack, onDrive, playing, onSince }: 
       </div>
 
       {/* Directions are left to the phone app. */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <button type="button" onClick={() => { void familyHubService.ring(person.driver.user_id).then(() => setRang(true)) }} className="flex flex-col items-center gap-1 rounded-tile border border-border bg-surface py-3 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2">
           <Bell size={20} aria-hidden /> {rang ? 'Ringing' : 'Ring phone'}
         </button>
-        <Link to="/circles" className="flex flex-col items-center gap-1 rounded-tile border border-border bg-surface py-3 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2">
-          <Clock size={20} aria-hidden /> Place alert
-        </Link>
       </div>
 
       {playing ? <Playback drive={playing} metric={metric} onMove={(at) => window.dispatchEvent(new CustomEvent('hub-playhead', { detail: at }))} onClose={() => onDrive(null)} /> : null}
@@ -358,7 +355,7 @@ export default function FamilyMap(): ReactElement {
               </button>
             ))}
             {live.isLoading ? <p className="text-text-mute">Loading…</p> : null}
-            {live.data && people.length === 0 ? <p className="text-text-mute">No one is sharing their location yet. Set up the iPhone app or <Link className="text-(--accent-fg) underline" to="/track">share from this browser</Link>.</p> : null}
+            {live.data && people.length === 0 ? <p className="text-text-mute">No one is sharing their location yet. Install the GarageTracker app on your iPhone and connect it to this server.</p> : null}
             <div className="space-y-2">
               {people.map((p) => {
                 const isLive = Date.now() - parseUtc(p.timestamp).getTime() < LIVE_MS
@@ -377,11 +374,6 @@ export default function FamilyMap(): ReactElement {
                 )
               })}
             </div>
-            <Link to="/places" className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-surface-2">
-              <MapPin className="text-(--accent-fg)" aria-hidden />
-              <span className="flex-1 font-semibold">Places</span>
-              <ChevronRight className="text-text-mute" aria-hidden />
-            </Link>
           </div>
         )}
       </aside>

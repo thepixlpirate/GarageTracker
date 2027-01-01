@@ -818,7 +818,7 @@ struct CreditsView: View {
     var body: some View {
         List {
             Section {
-                Text("GarageTracker's server is built on MyGarage by homelabforge (MIT License), with live tracking ideas from Traccar (Apache License 2.0). Thank you to both projects.")
+                Text("GarageTracker's server is built on MyGarage by homelabforge (MIT License). Thank you!")
             }
             Section("Vehicle lookups") {
                 Text("VIN details come from the U.S. National Highway Traffic Safety Administration's free vPIC service.")

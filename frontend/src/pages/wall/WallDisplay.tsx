@@ -119,7 +119,7 @@ export default function WallDisplay(): ReactElement {
       setError(null)
       if (first.current) { first.current = false; setFitKey((k) => k + 1) }
     } catch (e) {
-      setError(axios.isAxiosError(e) && e.response?.status === 401 ? 'That key isn’t working. Make a new widget key on the website.' : 'Can’t reach the server right now. Trying again…')
+      setError(axios.isAxiosError(e) && e.response?.status === 401 ? 'That key isn’t working. Make a new one on the website: Settings › Home Assistant & Homebridge.' : 'Can’t reach the server right now. Trying again…')
     }
   }, [key])
 
@@ -140,7 +140,7 @@ export default function WallDisplay(): ReactElement {
       <div className="flex min-h-screen items-center justify-center bg-bg p-8 text-center text-text">
         <div className="max-w-md">
           <h1 className="text-3xl">Wall display</h1>
-          <p className="mt-3 text-text-mute">Add your widget key to the address, like <code>/wall#key=gt_…</code>. Make one on the website under Settings › Widget keys.</p>
+          <p className="mt-3 text-text-mute">Add your wall tablet key to the address, like <code>/wall#key=gt_…</code>. Make one on the website under Settings › Home Assistant &amp; Homebridge.</p>
         </div>
       </div>
     )

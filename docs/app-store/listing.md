@@ -123,7 +123,7 @@ SAFETY: SOS and crash alerts go to the user's group in the app. The user can cal
 
 TIME SENSITIVE NOTIFICATIONS: used only for SOS, crash and arrival/curfew alerts from the user's group.
 
-BLUETOOTH: optional OBD2 plug-ins (Bluetooth LE, ELM327-compatible) for live engine data and check-engine codes. bluetooth-central background mode lets it reconnect when the car starts.
+BLUETOOTH: optional OBD2 plug-ins (Bluetooth LE, ELM327-compatible) for live engine data and check-engine codes, and optional Bluetooth key finders for pets and items. bluetooth-central background mode lets it reconnect when the car starts.
 
 DELETING DATA: Settings > Privacy and security > Delete everything removes all app data from the phone and the user's iCloud and takes them out of every group.
 

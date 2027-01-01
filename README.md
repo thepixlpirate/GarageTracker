@@ -270,6 +270,5 @@ or **Apply** in your container manager). Your data in `/data` is kept.
 ## Credits
 
 GarageTracker's server is built on [MyGarage](https://github.com/homelabforge/mygarage) by
-HomelabForge (MIT license); the original license notice is kept in [LICENSE](LICENSE). Its
-tracking speaks the open protocol used by [Traccar](https://www.traccar.org/) (Apache 2.0).
-See [NOTICE.md](NOTICE.md).
+HomelabForge (MIT license); the original license notice is kept in [LICENSE](LICENSE). See
+[NOTICE.md](NOTICE.md).

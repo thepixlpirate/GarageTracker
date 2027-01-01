@@ -7,7 +7,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/thepixlpirate/GarageTracker/issues</Support>
   <Project>https://github.com/thepixlpirate/GarageTracker</Project>
-  <Overview>GarageTracker: self-hosted vehicle maintenance plus live GPS tracking. Vehicle tiles, service history, reminders, fuel, tires and a live map of where every vehicle is, fed by phones running Traccar Client (and later the GarageTracker app).</Overview>
+  <Overview>GarageTracker server: an optional home for the GarageTracker iPhone app. Keeps your family's drives, garage records and SOS logs long-term, and gives you a website with the family map, garage and activity. Works with Home Assistant and Homebridge.</Overview>
   <Category>Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:8686]/</WebUI>
   <Icon>https://raw.githubusercontent.com/thepixlpirate/GarageTracker/main/frontend/public/icon-512.png</Icon>

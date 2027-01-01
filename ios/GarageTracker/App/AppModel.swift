@@ -306,7 +306,7 @@ final class AppModel {
         if !info.signInReady {
             throw APIError(
                 status: 0,
-                message: "Sign-in is turned off on that server. On the website, open Settings, System, Authentication Mode, and choose Local. Then try again."
+                message: "Sign-in is turned off on that server. On its website, open Settings and turn Sign-in on under Server. Then try again."
             )
         }
         return url

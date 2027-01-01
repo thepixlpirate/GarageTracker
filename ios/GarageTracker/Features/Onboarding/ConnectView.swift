@@ -106,7 +106,7 @@ struct ConnectView: View {
                             Image(systemName: "qrcode.viewfinder").font(.rounded(20)).foregroundStyle(Color.brand)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Scan the QR code from the website").font(.rounded(15, .semibold)).foregroundStyle(.primary)
-                                Text("On the website, open My driver profile and tap Connect the app.").font(.rounded(12)).foregroundStyle(.secondary)
+                                Text("On the website, open Settings and tap Connect the app under Family.").font(.rounded(12)).foregroundStyle(.secondary)
                             }
                             Spacer()
                         }
@@ -186,7 +186,7 @@ struct ConnectView: View {
                     } header: {
                         Text("Code from the website")
                     } footer: {
-                        Text("On the website, open My driver profile and tap Connect the app. Type the code shown under the QR code. It works once, for a few minutes.")
+                        Text("On the website, open Settings and tap Connect the app under Family. Type the code shown under the QR code. It works once, for a few minutes.")
                     }
                     Section {
                         Button {

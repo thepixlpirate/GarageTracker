@@ -6,10 +6,11 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ChevronRight, History, LogOut, Moon, Sun, User, Users } from 'lucide-react'
+import { ChevronRight, History, KeyRound, LogOut, Moon, Sun, User, Users } from 'lucide-react'
+import api from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useThemePreference } from '../hooks/useThemePreference'
-import { livelinkService } from '../services/livelinkService'
+import { trailService } from '../services/trailService'
 import PhoneAppCard from '../components/profile/PhoneAppCard'
 import FamilyManagementModal from '../components/modals/FamilyManagementModal'
 import SettingsBackupTab from '../components/tabs/SettingsBackupTab'
@@ -39,12 +40,12 @@ function TrailCard(): ReactElement {
   const [days, setDays] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   useEffect(() => {
-    livelinkService.getSettings().then((s) => setDays(s.telemetry_retention_days)).catch(() => setDays(null))
+    trailService.get().then((s) => setDays(s.telemetry_retention_days)).catch(() => setDays(null))
   }, [])
   const save = async (next: number): Promise<void> => {
     setSaving(true)
     try {
-      const updated = await livelinkService.updateSettings({ telemetry_retention_days: next })
+      const updated = await trailService.setDays(next)
       setDays(updated.telemetry_retention_days)
       toast.success('Saved')
     } catch {
@@ -70,6 +71,39 @@ function TrailCard(): ReactElement {
         {days != null && !TRAIL_CHOICES.includes(days) ? <option value={days}>{days} days</option> : null}
         {TRAIL_CHOICES.map((d) => <option key={d} value={d}>{trailLabel(d)}</option>)}
       </select>
+    </div>
+  )
+}
+
+function SignInCard({ mode }: { mode: string }): ReactElement {
+  const [saving, setSaving] = useState(false)
+  const on = mode !== 'none'
+  const flip = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      await api.put('/settings/auth_mode', { value: 'local' })
+      window.location.reload()
+    } catch {
+      toast.error("Couldn't change that. Try again.")
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-card border border-border bg-surface p-4">
+      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)"><KeyRound size={18} aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">Sign-in</p>
+        <p className="text-sm text-text-mute">
+          {on
+            ? 'Everyone signs in with a username and password. The GarageTracker app needs this.'
+            : <span className="text-danger">Off: anyone who can reach this website sees everything, and the app can't connect. Turn it on.</span>}
+        </p>
+      </div>
+      {on ? null : (
+        <button type="button" disabled={saving} onClick={() => void flip()} className="rounded-control bg-(--accent-solid) px-3 py-2 text-sm font-semibold text-(--accent-on-solid)">
+          Turn on
+        </button>
+      )}
     </div>
   )
 }
@@ -110,6 +144,7 @@ export default function Settings(): ReactElement {
 
         {isAdmin ? (
           <Section title="Server">
+            <SignInCard mode={authMode} />
             <TrailCard />
             <HomeAssistantCard />
             <div className="rounded-card border border-border bg-surface p-4">

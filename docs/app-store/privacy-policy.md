@@ -38,6 +38,11 @@ This is kept in the iCloud account of the person who made the group and shared o
 group's members. The developer can't read it. Leaving a group, or **Delete everything**, removes
 your part of it.
 
+**Vehicles you choose to share** ("Who can see this") are copied to your iCloud and shared only
+with the people you pick: the vehicle's details, a small photo, and its service, fill-up, charge and
+reminder records. Receipts and documents stay on your phone. Turning someone off, or deleting the
+vehicle, removes it from their phone.
+
 Invite codes and Apple Watch pairing codes are kept briefly in the app's public iCloud database
 (a short code and the invite link only, no location) and expire within two days.
 
@@ -63,8 +68,10 @@ keychain.
 - **Location**: to show your group where you are, record drives, add drive miles to your
   odometer and remember where you parked. You can pause sharing or share only your rough area at
   any time.
-- **Bluetooth**: only to talk to an OBD2 plug-in in your vehicle.
-- **Camera**: to scan VINs, fuel receipts and invite QR codes. Receipt pictures are read on your
+- **Bluetooth**: only to talk to an OBD2 plug-in in your vehicle and to Bluetooth key finders you
+  pair for pets or items.
+- **Camera**: to scan VINs, receipts and invite QR codes, and to take photos of you, your pets and
+  your vehicles. Receipt pictures are read on your
   iPhone and not kept.
 - **Photos**: to pick photos of your vehicles, pets and places. They stay on your iPhone.
 - **Notifications**: alerts from your group and reminders.

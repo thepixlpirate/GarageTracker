@@ -46,11 +46,11 @@
 		<true/>
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>GarageTracker connects to your OBD2 dongle to read fuel level, engine data and check-engine codes, and reconnects by itself when you start the car.</string>
+	<string>GarageTracker connects to your OBD2 dongle to read fuel level, engine data and check-engine codes, and to Bluetooth key finders on your pets and things so you can find them.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>GarageTracker uses the camera to scan your VIN, fuel receipts, and invite or sign-in QR codes.</string>
+	<string>GarageTracker uses the camera to scan your VIN, receipts and documents, take photos of you, your pets and your vehicles, and scan invite QR codes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos of your vehicles from your library.</string>
+	<string>Choose photos of you, your pets, your vehicles and your receipts from your library.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>GarageTracker keeps your group's map up to date, records your drives and remembers where you parked, even when the app is closed. Your location only goes to the people you share with, through your own iCloud (or your own server, if you set one up). Never to us, never sold. You can turn it off any time in the app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
