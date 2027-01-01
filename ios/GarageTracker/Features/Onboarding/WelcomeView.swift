@@ -191,10 +191,7 @@ struct StartFamilyView: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
                 }
             }
-            .onAppear {
-            focused = true
-            if server.isEmpty, let host = app.serverURL?.host() { server = host }
-        }
+            .onAppear { focused = true }
         }
     }
 }
@@ -267,7 +264,10 @@ struct JoinCodeView: View {
             Spacer()
         }
         .padding(.horizontal, 22)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if server.isEmpty, let host = app.serverURL?.host() { server = host }
+        }
     }
 
     private func join() {
