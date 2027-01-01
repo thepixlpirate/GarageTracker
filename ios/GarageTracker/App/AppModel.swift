@@ -464,6 +464,8 @@ final class AppModel {
         drive.attach(localStore.mainContext, demo: false)
         profile = nil
         vehicles = []
+        // The demo's places (Home, School…) must not count toward real badges.
+        places = []
         live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
     }
 

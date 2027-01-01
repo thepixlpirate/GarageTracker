@@ -141,7 +141,13 @@ enum Badges {
         /// "Since" dates for month streaks that can lapse.
         var since: [String: Date] = [:]
         var checkedIn = false
+        /// Badges already popped up once, so one that comes back (places
+        /// loading after a restart) never pops up twice.
+        var shown: [String]? = nil
     }
+
+    /// Setup badges that only count while the thing is still saved.
+    static let followsNow: Set<String> = ["places", "contacts"]
 
     /// The demo keeps its own badges, so they never mix with real ones.
     nonisolated(unsafe) static var demo = false
@@ -351,11 +357,20 @@ enum Badges {
                 }
                 if met { reached = i + 1 } else { break }
             }
-            let had = state.levels[def.id] ?? 0
+            var had = state.levels[def.id] ?? 0
+            // "Places set" and "Ready for anything" follow what's saved right
+            // now: delete the places or contacts and the badge goes too.
+            if Self.followsNow.contains(def.id), reached < had {
+                had = reached
+                state.levels[def.id] = reached
+                state.earnedAt[def.id] = nil
+                state.unseen.removeAll { $0 == def.id }
+            }
             if reached > had {
                 state.levels[def.id] = reached
                 state.earnedAt[def.id] = now
-                if !state.unseen.contains(def.id) { state.unseen.append(def.id) }
+                let again = Self.followsNow.contains(def.id) && (state.shown ?? []).contains(def.id)
+                if !again, !state.unseen.contains(def.id) { state.unseen.append(def.id) }
             }
             let level = max(had, reached)
 
@@ -388,6 +403,7 @@ enum Badges {
     static func markSeen(_ id: String) {
         var state = load()
         state.unseen.removeAll { $0 == id }
+        if !(state.shown ?? []).contains(id) { state.shown = (state.shown ?? []) + [id] }
         save(state)
     }
 
