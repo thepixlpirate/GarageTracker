@@ -52,9 +52,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos of you, your pets, your vehicles and your receipts from your library.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>GarageTracker keeps your group's map up to date, records your drives and remembers where you parked, even when the app is closed. Your location only goes to the people you share with, through your own iCloud (or your own server, if you set one up). Never to us, never sold. You can turn it off any time in the app.</string>
+	<string>GarageTracker keeps your group's map up to date, and records your drives, even when the app is closed. Your location only goes to the people you share with, through your own iCloud (or your own server, if you set one up). Never to us, never sold. You can turn it off any time in the app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>GarageTracker shows where you are on the map, records your drives, and remembers where you parked.</string>
+	<string>GarageTracker shows where you are on the map and records your drives.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

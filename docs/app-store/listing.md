@@ -116,7 +116,7 @@ QUICK TEST: tap "Try the demo" on the first screen. Demo mode shows a made-up fa
 
 REAL USE: groups are shared through the user's own iCloud (CloudKit private database with CKShare). Tap "Get started", then invite someone with a link, QR code or short code. Testing a group needs two iPhones signed in to different Apple Accounts.
 
-BACKGROUND LOCATION (UIBackgroundModes: location): keeps the user's group map up to date, records drives and where the car was parked, and adds drive miles to the car's odometer. Location goes only to the group the user chose, through their own iCloud. Users can pause sharing, share only a rough area, or turn location off in the app.
+BACKGROUND LOCATION (UIBackgroundModes: location): keeps the user's group map up to date, records drives, and adds drive miles to the car's odometer. Location goes only to the group the user chose, through their own iCloud. Users can pause sharing, share only a rough area, or turn location off in the app.
 
 SAFETY: SOS and crash alerts go to the user's group in the app. The user can call 911 or text their own emergency contacts themselves from the SOS screen; the app never contacts emergency services on its own, and the crash screen says it can't detect every crash.
 

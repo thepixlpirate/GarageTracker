@@ -445,7 +445,7 @@ struct DrivingSettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("The vehicle you usually drive follows your phone only while you're driving, so it stays parked where you left it.")
+                    Text("Drives you take are added to the vehicle you usually drive, along with the miles.")
                 }
             }
             Section {

@@ -66,7 +66,7 @@ keychain.
 ## Permissions
 
 - **Location**: to show your group where you are, record drives, add drive miles to your
-  odometer and remember where you parked. You can pause sharing or share only your rough area at
+  odometer. You can pause sharing or share only your rough area at
   any time.
 - **Bluetooth**: only to talk to an OBD2 plug-in in your vehicle and to Bluetooth key finders you
   pair for pets or items.
