@@ -1310,7 +1310,22 @@ final class AppModel {
         if let userId { body["user_id"] = userId }
         if let role { body["role"] = role }
         if let inviteGroup { body["circle_id"] = inviteGroup }
-        return try await requireClient().send("POST", "/api/app/invite", body: body)
+        let invite: Invite = try await requireClient().send("POST", "/api/app/invite", body: body)
+        // Also leave the code in iCloud with the server's address, so the
+        // person can just type the code. No server address to type.
+        if CloudFamily.isEntitled, let serverURL, let link = pairLink(server: serverURL, code: invite.code) {
+            try? await CloudFamily.postInviteCode(invite.code.uppercased().filter { $0.isLetter || $0.isNumber },
+                                                  link: link.absoluteString)
+        }
+        return invite
+    }
+
+    private func pairLink(server: URL, code: String) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "garagetracker"
+        parts.host = "pair"
+        parts.queryItems = [URLQueryItem(name: "server", value: server.absoluteString), URLQueryItem(name: "code", value: code)]
+        return parts.url
     }
 
     /// Add someone who only has a cellular Apple Watch. Their watch shows a
@@ -1356,6 +1371,11 @@ final class AppModel {
         }
         guard let link = try await CloudFamily.lookupInviteCode(code), let url = URL(string: link) else {
             throw CloudError("That code didn't work. Check it, or ask them to send a new invite.")
+        }
+        // A family on its own server: the code carries its address.
+        if let pair = Self.parsePairLink(url) {
+            try await joinServer(code: pair.code, server: pair.server.absoluteString)
+            return
         }
         let metadata = try await cloud.container.shareMetadata(for: url)
         acceptInvite(metadata)
