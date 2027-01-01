@@ -1321,10 +1321,15 @@ final class AppModel {
         let code = text.uppercased().filter { $0.isLetter || $0.isNumber }
         guard code.count == 8 else { throw CloudError("Invite codes are 8 letters and numbers, like ABCD-2345.") }
         if code == "DEMO2345" { startDemo(); return }
+        // Invite codes live in iCloud. Touching iCloud on a copy that isn't
+        // set up for it would stop the app, so say so plainly instead.
+        guard CloudFamily.isEntitled else {
+            throw CloudError("Joining with a code uses iCloud, which this copy of GarageTracker can't use. Open the invite link or scan the QR code instead.")
+        }
         guard let link = try await CloudFamily.lookupInviteCode(code), let url = URL(string: link) else {
             throw CloudError("That code didn't work. Check it, or ask them to send a new invite.")
         }
-        let metadata = try await CKContainer(identifier: CloudFamily.containerID).shareMetadata(for: url)
+        let metadata = try await cloud.container.shareMetadata(for: url)
         acceptInvite(metadata)
     }
 

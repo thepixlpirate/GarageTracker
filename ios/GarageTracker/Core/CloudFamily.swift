@@ -856,10 +856,17 @@ enum AlertPicks {
 }
 
 extension CloudFamily {
+    /// The app's public iCloud database, or a plain "not available" message
+    /// on a copy that isn't set up for iCloud (touching it would stop the app).
+    static func publicDB() throws -> CKDatabase {
+        guard isEntitled else { throw CloudError("Family sharing through iCloud isn't available on this phone right now.") }
+        return CKContainer(identifier: containerID).publicCloudDatabase
+    }
+
     /// A short code for an invite link, kept in the app's public database for
     /// two days so someone can type it in instead of tapping the link.
     static func postInviteCode(_ code: String, link: String) async throws {
-        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        let db = try publicDB()
         let record = CKRecord(recordType: "InviteCode", recordID: CKRecord.ID(recordName: "code-\(code)"))
         record["link"] = link as CKRecordValue
         record["expires"] = Date().addingTimeInterval(172_800) as CKRecordValue
@@ -867,7 +874,7 @@ extension CloudFamily {
     }
 
     static func lookupInviteCode(_ code: String) async throws -> String? {
-        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        let db = try publicDB()
         do {
             let record = try await db.record(for: CKRecord.ID(recordName: "code-\(code)"))
             guard (record["expires"] as? Date ?? .distantFuture) > Date() else { return nil }
@@ -881,7 +888,7 @@ extension CloudFamily {
     /// database under a random id only that watch knows (from its QR code).
     /// The watch deletes it once it has joined; it's cleared after a day anyway.
     static func postWatchInvite(pairId: String, invite: String, name: String) async throws {
-        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        let db = try publicDB()
         let record = CKRecord(recordType: "WatchInvite", recordID: CKRecord.ID(recordName: "watch-\(pairId)"))
         record["invite"] = invite as CKRecordValue
         record["name"] = name as CKRecordValue

@@ -40,7 +40,29 @@ final class WatchFamily {
 
     static let containerID = "iCloud.com.thepixlpirate.garagetracker"
     private let defaults = UserDefaults.standard
-    private let container = CKContainer(identifier: WatchFamily.containerID)
+    /// Made only when first used, and only on a copy set up for iCloud:
+    /// touching iCloud without that stops the app.
+    @ObservationIgnored private lazy var container = CKContainer(identifier: WatchFamily.containerID)
+
+    /// Whether this copy of the watch app is set up for iCloud (App Store
+    /// copies always are; a sideloaded copy usually isn't).
+    static let isEntitled: Bool = {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") else { return true }
+        guard let data = try? Data(contentsOf: url),
+              let text = String(data: data, encoding: .isoLatin1),
+              let start = text.range(of: "<?xml"),
+              let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex),
+              let plistData = String(text[start.lowerBound..<end.upperBound]).data(using: .isoLatin1),
+              let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any]
+        else { return false }
+        let containers = entitlements["com.apple.developer.icloud-container-identifiers"] as? [String] ?? []
+        return containers.contains { $0 == containerID || $0.hasSuffix("*") }
+        #endif
+    }()
 
     private(set) var mode: Mode
     var phase: Phase
@@ -88,6 +110,10 @@ final class WatchFamily {
     func waitForInvite() async {
         phase = .showingCode
         problem = nil
+        guard Self.isEntitled else {
+            problem = "This copy of the watch app can't use iCloud, so it can't join with the QR code."
+            return
+        }
         let db = container.publicCloudDatabase
         let recordID = CKRecord.ID(recordName: "watch-\(pairId)")
         while phase == .showingCode && !Task.isCancelled {
@@ -124,6 +150,7 @@ final class WatchFamily {
     }
 
     private func joinCloud(_ url: URL) async throws {
+        guard Self.isEntitled else { throw WatchError("This copy of the watch app can't use iCloud.") }
         guard try await container.accountStatus() == .available else {
             throw WatchError("Sign in to iCloud on this watch first (Settings on the watch, or Family Setup on the iPhone that manages it).")
         }
