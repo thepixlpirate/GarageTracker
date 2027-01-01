@@ -299,6 +299,11 @@ final class AppModel {
         guard let url = APIClient.normalize(serverText) else {
             throw APIError(status: 0, message: "Type your server's address, like garage.example.com")
         }
+        // Plain http:// only works on your home network; anywhere else it
+        // has to be a secure https:// address.
+        if url.scheme?.lowercased() == "http", !APIClient.isLocal(url) {
+            throw APIError(status: 0, message: "The address needs to be secure: https:// instead of http://. Set up a secure address for your server (a Cloudflare tunnel or Tailscale gives you one), then try again.")
+        }
         let info = try await APIClient.info(server: url)
         if info.apiVersion > 1 {
             throw APIError(status: 0, message: "Your server is newer than this app. Update GarageTracker from the App Store.")

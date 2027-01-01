@@ -50,6 +50,19 @@ actor APIClient {
 
     /// Turns what someone typed ("garage.example.com", "http://192.168.1.5:8686/")
     /// into a server address. No scheme means https.
+    /// An address on your home network (192.168.x.x, 10.x.x.x, a .local name).
+    /// Only these may use plain http://.
+    static func isLocal(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        if host == "localhost" || host.hasSuffix(".local") || !host.contains(".") { return true }
+        let parts = host.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 4 else { return false }
+        return parts[0] == 10 || parts[0] == 127
+            || (parts[0] == 192 && parts[1] == 168)
+            || (parts[0] == 172 && (16...31).contains(parts[1]))
+            || (parts[0] == 100 && (64...127).contains(parts[1]))
+    }
+
     static func normalize(_ input: String) -> URL? {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }

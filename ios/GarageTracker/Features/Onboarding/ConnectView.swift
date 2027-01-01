@@ -81,6 +81,8 @@ struct ConnectView: View {
                     .overlay(Capsule().stroke(Color.primary.opacity(0.15), lineWidth: 1))
                     Text("The address you open GarageTracker at in a web browser. It needs to be reachable from this phone at home and away, for example through a Cloudflare tunnel or Tailscale.")
                         .font(.rounded(12)).foregroundStyle(.secondary)
+                    Label("It has to be a secure address that starts with https://, so your family's locations stay private on the way to your server.", systemImage: "lock.fill")
+                        .font(.rounded(12, .semibold)).foregroundStyle(Color.brand)
                     Button { Task { await checkAddress() } } label: {
                         HStack {
                             Spacer()

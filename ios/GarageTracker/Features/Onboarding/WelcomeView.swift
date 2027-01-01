@@ -240,7 +240,7 @@ struct JoinCodeView: View {
                         .autocorrectionDisabled()
                         .padding(12)
                         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    Text("The web address of their GarageTracker server. Ask whoever sent the invite.")
+                    Text("The web address of their GarageTracker server, a secure one that starts with https://. Ask whoever sent the invite.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
