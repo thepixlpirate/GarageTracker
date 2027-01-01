@@ -18,6 +18,7 @@ struct FamilyScreen: View {
     @State private var newPlace: Place?
     @State private var newCircle = false
     @State private var newCircleName = ""
+    @State private var removing: FamilyMember?
 
     private var hasFamily: Bool { app.hasFamily }
 
@@ -50,6 +51,18 @@ struct FamilyScreen: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(error ?? "")
+            }
+            .confirmationDialog(removing.map { "Remove \($0.name)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
+                Button("Remove \(member.name)", role: .destructive) {
+                    Task {
+                        do {
+                            try await app.removeFromFamily(member)
+                            await load()
+                        } catch { self.error = errorText(error) }
+                    }
+                }
+            } message: { member in
+                Text("\(member.name) leaves every group and stops seeing everyone. Their own phone and garage aren't touched.")
             }
             .sheet(isPresented: $showInvite) {
                 InviteNewView { made in
@@ -108,11 +121,11 @@ struct FamilyScreen: View {
     private var peopleSection: some View {
         Section {
             ForEach(members) { member in
-                MemberRow(member: member, canInvite: app.isFamilyAdmin) {
+                MemberRow(member: member, canInvite: app.isFamilyAdmin, newCode: {
                     Task {
                         do { invite = try await app.invite(userId: member.userId) } catch { self.error = errorText(error) }
                     }
-                }
+                }, remove: { removing = member })
             }
             if app.isFamilyAdmin {
                 Button {
@@ -329,6 +342,7 @@ private struct MemberRow: View {
     let member: FamilyMember
     let canInvite: Bool
     let newCode: () -> Void
+    var remove: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 12) {
@@ -346,6 +360,11 @@ private struct MemberRow: View {
                         newCode()
                     } label: {
                         Label(member.phones == 0 ? "Send their invite again" : "Invite another phone", systemImage: "qrcode")
+                    }
+                    Button(role: .destructive) {
+                        remove()
+                    } label: {
+                        Label("Remove from family", systemImage: "person.badge.minus")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")

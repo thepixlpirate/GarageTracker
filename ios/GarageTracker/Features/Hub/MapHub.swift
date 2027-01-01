@@ -224,15 +224,17 @@ struct GroupSwitcher: View {
 struct AvatarStack: View {
     let drivers: [Driver]
     var size: CGFloat = 30
+    /// How many faces before "+2".
+    var most = 4
 
     var body: some View {
         HStack(spacing: -size * 0.3) {
-            ForEach(drivers.prefix(4), id: \.userId) { driver in
+            ForEach(drivers.prefix(most), id: \.userId) { driver in
                 PersonAvatar(driver: driver, size: size)
                     .overlay(Circle().stroke(Color.card, lineWidth: 2))
             }
-            if drivers.count > 4 {
-                Text("+\(drivers.count - 4)")
+            if drivers.count > most {
+                Text("+\(drivers.count - most)")
                     .font(.rounded(10, .bold))
                     .frame(width: size, height: size)
                     .background(Color.chip, in: Circle())

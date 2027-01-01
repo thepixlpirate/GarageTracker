@@ -43,7 +43,7 @@ from app.services.auth import (
 )
 from app.services.driver_profile_service import DriverProfileService
 from app.services.hashed_tokens import issue_csrf_token
-from app.services.safety_service import visible_user_ids
+from app.services.safety_service import circle_ids, visible_user_ids
 from app.services.settings_service import parse_bool
 from app.utils.datetime_utils import utc_now
 from app.utils.unit_resolution import new_user_unit_kwargs
@@ -539,10 +539,17 @@ async def invite(
     else:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter their name.")
 
+    # Which groups they join: the one picked, or else every group the person
+    # inviting is in. Someone in no group at all would see nobody, and nobody
+    # would see them.
     if payload.circle_id is not None and await db.get(Circle, payload.circle_id) is not None:
-        exists = await db.get(CircleMember, (payload.circle_id, member.id))
+        groups = {payload.circle_id}
+    else:
+        groups = await circle_ids(db, user.id)
+    for circle_id in groups:
+        exists = await db.get(CircleMember, (circle_id, member.id))
         if exists is None:
-            db.add(CircleMember(circle_id=payload.circle_id, user_id=member.id))
+            db.add(CircleMember(circle_id=circle_id, user_id=member.id))
 
     await db.execute(
         delete(AppPairCode).where(

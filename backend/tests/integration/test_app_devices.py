@@ -153,3 +153,37 @@ async def test_only_an_admin_can_invite(client, non_admin_headers):
     assert refused.status_code == 403
     me = (await client.get("/api/profile/me", headers=web)).json()
     assert me["is_admin"] is False
+
+
+@pytest.mark.asyncio
+async def test_invite_without_a_group_joins_the_inviters_groups(
+    client, db_session, test_user, clean_devices
+):
+    """Someone in no group would see nobody, so an invite without a group
+    puts them in the inviter's groups."""
+    from app.models.garagetracker import Circle, CircleMember
+    from app.models.user import User
+
+    web = await _web_headers(client, test_user["username"])
+    made_group = await client.post("/api/circles", json={"name": "Invite test group"}, headers=web)
+    assert made_group.status_code == 200, made_group.text
+    circle_id = made_group.json()["id"]
+    invite = None
+    try:
+        made = await client.post("/api/app/invite", json={"name": "Casey Test-Group"}, headers=web)
+        assert made.status_code == 200, made.text
+        invite = made.json()
+        row = await db_session.get(CircleMember, (circle_id, invite["user_id"]))
+        assert row is not None
+    finally:
+        if invite:
+            await db_session.execute(
+                delete(CircleMember).where(CircleMember.user_id == invite["user_id"])
+            )
+            await db_session.execute(
+                delete(AppPairCode).where(AppPairCode.user_id == invite["user_id"])
+            )
+            await db_session.execute(delete(User).where(User.id == invite["user_id"]))
+        await db_session.execute(delete(CircleMember).where(CircleMember.circle_id == circle_id))
+        await db_session.execute(delete(Circle).where(Circle.id == circle_id))
+        await db_session.commit()

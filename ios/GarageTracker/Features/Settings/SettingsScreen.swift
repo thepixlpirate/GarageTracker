@@ -112,7 +112,8 @@ struct SettingsScreen: View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 38)
+                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 38, most: 2)
+                        .fixedSize()
                     VStack(alignment: .leading, spacing: 2) {
                         if groups.count > 1 {
                             Menu {
@@ -127,9 +128,11 @@ struct SettingsScreen: View {
                         } else {
                             Text(current?.name ?? "Your family").font(.rounded(18, .semibold))
                         }
-                        Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members") • Active now")
+                        Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members")")
                             .font(.rounded(13)).foregroundStyle(.secondary)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     Button { addingPerson = true } label: {
                         Label("Invite", systemImage: "plus")
@@ -137,6 +140,7 @@ struct SettingsScreen: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(Color.brand, in: Capsule())
+                            .fixedSize()
                     }
                     .buttonStyle(.plain)
                 }
