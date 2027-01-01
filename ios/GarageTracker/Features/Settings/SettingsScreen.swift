@@ -897,14 +897,16 @@ struct ServerModeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: app.serverCopy ? "icloud.fill" : "server.rack")
+                Image(systemName: app.serverCopy && app.cloudUsable ? "icloud.fill" : "server.rack")
                     .font(.rounded(18, .semibold)).foregroundStyle(Color.brand)
                     .frame(width: 36, height: 36)
                     .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(app.serverCopy ? "iCloud runs your family" : "Your server runs your family")
+                    Text(app.serverCopy && app.cloudUsable ? "iCloud runs your family" : "Your server runs your family")
                         .font(.rounded(16, .bold))
-                    Text(app.serverCopy
+                    Text(app.serverCopy && !app.cloudUsable
+                         ? "iCloud isn't available on this phone right now, so your server runs the map, places and alerts until it is."
+                         : app.serverCopy
                          ? "The map, places and alerts go through iCloud. Your server keeps a copy of this phone's location, drives, places and garage for the website and history."
                          : "The map, places and alerts go through your server. Everyone has to be signed in to it to show up.")
                         .font(.rounded(13)).foregroundStyle(.secondary)

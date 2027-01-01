@@ -67,6 +67,8 @@ final class CloudFamily {
     /// Your iCloud user record name, the same in everyone's groups.
     private(set) var me: String?
     private(set) var available = false
+    /// iCloud was checked and isn't signed in on this phone.
+    private(set) var signedOut = false
     private(set) var lastError: String?
     /// The group owner's iCloud is full, so new spots and alerts can't save.
     private(set) var storageFull = false
@@ -112,10 +114,12 @@ final class CloudFamily {
         do {
             guard try await container.accountStatus() == .available else {
                 available = false
+                signedOut = true
                 lastError = "Sign in to iCloud in iPhone Settings to share with your family."
                 return
             }
             available = true
+            signedOut = false
             if me == nil { me = try await container.userRecordID().recordName }
             try await loadZones()
             await subscribeOnce()

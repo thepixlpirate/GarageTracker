@@ -70,7 +70,11 @@ final class AppModel {
     /// running the family until switched in Settings.
     private(set) var serverCopy = false
     /// The server, when it runs the family; nil when iCloud does.
-    var familyClient: APIClient? { serverCopy ? nil : client }
+    var familyClient: APIClient? { serverCopy && cloudUsable ? nil : client }
+    /// iCloud can run the family on this phone. When it can't (no iCloud
+    /// sign-in, or a copy of the app without iCloud), a connected server runs
+    /// it instead, so the map stays live.
+    var cloudUsable: Bool { CloudFamily.isEntitled && !cloud.signedOut }
     /// The family runs through iCloud (with or without a server keeping a copy)?
     var usesCloud: Bool { !isDemo && familyClient == nil }
 
@@ -169,9 +173,9 @@ final class AppModel {
         if let client, GarageChoice.decided(self) {
             await GarageSync.run(client: client, context: context, force: true)
             await ServerCopy.pullGarage(client: client, context: context, force: true, cloud: cloud)
-            if serverCopy { await CarShares.mirrorToServer(app: self, client: client, context: context) }
+            if serverCopy && cloudUsable { await CarShares.mirrorToServer(app: self, client: client, context: context) }
             if let garage: Dashboard = try? await client.get("/api/dashboard?mine=true") {
-                if serverCopy {
+                if serverCopy && cloudUsable {
                     vehicles = garage.vehicles.filter { !$0.sharedWithMe }
                 } else {
                     vehicles = garage.vehicles
@@ -571,7 +575,7 @@ final class AppModel {
             await refreshCloud()
             return
         }
-        if serverCopy {
+        if serverCopy && cloudUsable {
             // iCloud runs the family; the server just gets this phone's copy.
             await refreshCloud()
             await refreshServerCopy(client)
