@@ -99,7 +99,7 @@ struct WelcomeView: View {
             .environment(\.colorScheme, .light)
             .navigationDestination(isPresented: $showConnect) { ConnectView() }
             .sheet(isPresented: $showStart) { StartFamilyView().presentationDetents([.medium, .large]) }
-            .sheet(isPresented: $showCode) { JoinCodeView().presentationDetents([.medium]) }
+            .sheet(isPresented: $showCode) { JoinCodeView().presentationDetents([.medium, .large]) }
         }
     }
 
@@ -191,7 +191,10 @@ struct StartFamilyView: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
                 }
             }
-            .onAppear { focused = true }
+            .onAppear {
+            focused = true
+            if server.isEmpty, let host = app.serverURL?.host() { server = host }
+        }
         }
     }
 }
@@ -206,12 +209,15 @@ struct JoinCodeView: View {
     @FocusState private var focused: Bool
     /// Joining from the map: say that nothing of yours goes away.
     var keepsEverything = false
+    /// Their family runs its own server: its address goes with the code.
+    @State private var usesServer = !CloudFamily.isEntitled
+    @State private var server = ""
 
     var body: some View {
         VStack(spacing: 16) {
             Text(keepsEverything ? "Join a group" : "Enter your invite code").font(.title2.bold()).padding(.top, 24)
             Text(keepsEverything
-                 ? "Enter the 8 letters and numbers from the invite, like ABCD-2345. Or just tap the invite link they sent. Your garage, drives, places and groups all stay."
+                 ? "Enter the 8 letters and numbers from the invite, like ABCD-2345. Or just tap the invite link they sent. Your garage and drives stay."
                  : "It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             TextField("ABCD-2345", text: $code)
@@ -227,6 +233,22 @@ struct JoinCodeView: View {
                     let shown = clean.count > 4 ? clean.prefix(4) + "-" + clean.dropFirst(4) : Substring(clean)
                     if String(shown) != new { code = String(shown) }
                 }
+            if usesServer {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Their server").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    TextField("garage.example.com", text: $server)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text("The web address of their GarageTracker server. Ask whoever sent the invite.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Button("Their family uses its own server") { withAnimation { usesServer = true } }
+                    .font(.footnote.weight(.semibold))
+            }
             if let error {
                 Text(error).font(.footnote.weight(.semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
             }
@@ -241,7 +263,7 @@ struct JoinCodeView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(code.filter { $0 != "-" }.count != 8 || working)
+            .disabled(code.filter { $0 != "-" }.count != 8 || working || (usesServer && server.trimmingCharacters(in: .whitespaces).isEmpty))
             Spacer()
         }
         .padding(.horizontal, 22)
@@ -254,7 +276,11 @@ struct JoinCodeView: View {
         Task {
             defer { working = false }
             do {
-                try await app.joinWithCode(code)
+                if usesServer {
+                    try await app.joinServer(code: code, server: server)
+                } else {
+                    try await app.joinWithCode(code)
+                }
                 dismiss()
             } catch {
                 self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

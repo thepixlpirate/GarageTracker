@@ -565,7 +565,7 @@ struct MapScreen: View {
             NewGroupFlow { group in circleId = group.id }
         case .joinGroup:
             JoinCodeView(keepsEverything: true)
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
         case .placeLook(let place):
             PlaceLookPicker(place: place) { placeLookVersion += 1 }
                 .presentationDetents([.large])

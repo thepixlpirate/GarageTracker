@@ -330,6 +330,34 @@ final class AppModel {
         await finishSignIn(server: link.server, client: client, signed: signed, copy: link.copy || inCloudGroup)
     }
 
+    /// Join a family that runs its own server, with the 8-character code
+    /// from their invite. This phone's garage stays; it just starts sharing
+    /// with that server's family instead of the one it shared with before.
+    func joinServer(code text: String, server serverText: String) async throws {
+        let code = text.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard code.count == 8 else { throw CloudError("Invite codes are 8 letters and numbers, like ABCD-2345.") }
+        let server = try await check(serverText: serverText)
+        let newClient = APIClient(server: server, deviceKey: nil)
+        // Sign in first, so a wrong code leaves everything as it was.
+        let signed = try await newClient.pair(code: code, deviceName: deviceName)
+        if let old = client {
+            // Tidy up this phone on the server it used before (best effort).
+            if let tracker = defaults.string(forKey: Key.trackerId) {
+                try? await old.sendNoContent("DELETE", "/api/profile/me/trackers/\(tracker)")
+            }
+            let deviceId = defaults.integer(forKey: Key.deviceId)
+            if deviceId > 0 { try? await old.sendNoContent("DELETE", "/api/app/devices/\(deviceId)") }
+        }
+        tracking.reset()
+        Keychain.set(nil, for: Key.trackerIdentifier)
+        defaults.removeObject(forKey: Key.trackerId)
+        defaults.removeObject(forKey: Key.trackerVin)
+        trackerVin = nil
+        places = []
+        let inCloudGroup = !isDemo && cloudReady && !cloud.circles().isEmpty
+        await finishSignIn(server: server, client: newClient, signed: signed, copy: inCloudGroup)
+    }
+
     private func finishSignIn(server: URL, client: APIClient, signed: SignedIn, copy: Bool) async {
         Keychain.set(signed.deviceKey, for: Key.deviceKey)
         defaults.set(copy, forKey: Key.serverCopy)
@@ -1324,7 +1352,7 @@ final class AppModel {
         // Invite codes live in iCloud. Touching iCloud on a copy that isn't
         // set up for it would stop the app, so say so plainly instead.
         guard CloudFamily.isEntitled else {
-            throw CloudError("Joining with a code uses iCloud, which this copy of GarageTracker can't use. Open the invite link or scan the QR code instead.")
+            throw CloudError("This copy of GarageTracker can't use iCloud. If their family uses its own server, type its address too.")
         }
         guard let link = try await CloudFamily.lookupInviteCode(code), let url = URL(string: link) else {
             throw CloudError("That code didn't work. Check it, or ask them to send a new invite.")
