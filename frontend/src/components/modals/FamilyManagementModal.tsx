@@ -223,16 +223,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
     setShowDeleteModal(true)
   }
 
-  const handleResetPassword = (u: User) => {
-    if (u.auth_method === 'oidc') {
-      toast.error(t('modal.cannotResetOidcPassword'))
-      return
-    }
-    setSelectedUser(u)
-    setIsEditMode(true)
-    setShowAddEditModal(true)
-  }
-
   const handleToggleActive = async (u: User) => {
     setUpdatingUserId(u.id)
     try {
@@ -258,25 +248,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
       await reloadUsers()
     } catch (err) {
       toast.error(getActionErrorMessage(err, t('modal.updateSsoRelinkAction')))
-    } finally {
-      setUpdatingUserId(null)
-    }
-  }
-
-  const handleToggleDashboard = async (u: User) => {
-    setUpdatingUserId(u.id)
-    try {
-      await familyService.updateDashboardMember(u.id, {
-        show_on_family_dashboard: !u.show_on_family_dashboard,
-      })
-      toast.success(
-        u.show_on_family_dashboard
-          ? t('modal.hiddenFromDashboardMsg', { name: u.username })
-          : t('modal.shownOnDashboardMsg', { name: u.username })
-      )
-      await reloadAll()
-    } catch {
-      toast.error(t('modal.failedToUpdateDashboard'))
     } finally {
       setUpdatingUserId(null)
     }
@@ -514,9 +485,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
                         membersLoaded={membersLoaded}
                         onEdit={() => handleEditUser(u)}
                         onDelete={() => handleDeleteUser(u)}
-                        onToggleActive={() => void handleToggleActive(u)}
-                        onToggleDashboard={() => void handleToggleDashboard(u)}
-                        onResetPassword={() => handleResetPassword(u)}
                         onToggleRelink={(arm) => void handleToggleRelink(u, arm)}
                         onMoveUp={() => void handleMoveUp(u.id, index)}
                         onMoveDown={() => void handleMoveDown(u.id, index)}
@@ -548,9 +516,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
                         membersLoaded={membersLoaded}
                         onEdit={() => handleEditUser(u)}
                         onDelete={() => handleDeleteUser(u)}
-                        onToggleActive={() => void handleToggleActive(u)}
-                        onToggleDashboard={() => void handleToggleDashboard(u)}
-                        onResetPassword={() => handleResetPassword(u)}
                         onToggleRelink={(arm) => void handleToggleRelink(u, arm)}
                       />
                     ))}

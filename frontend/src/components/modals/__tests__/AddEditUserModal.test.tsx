@@ -66,9 +66,6 @@ const renderEdit = (user: User, { currentUserId = 1, activeAdminCount = 1 } = {}
   )
 }
 
-const activeBox = (): HTMLInputElement =>
-  screen.getByRole('checkbox', { name: 'modal.activeUser' }) as HTMLInputElement
-
 /** Saves the dialog and returns the body of the one PUT it made. */
 const save = async (): Promise<Record<string, unknown>> => {
   fireEvent.click(screen.getByRole('button', { name: 'common:update' }))
@@ -83,82 +80,19 @@ beforeEach(() => {
   put.mockResolvedValue({ data: {} })
 })
 
-describe('AddEditUserModal active status', () => {
-  it('unticking Active on an SSO user saves is_active false, and no name', async () => {
-    renderEdit(account())
-
-    expect(activeBox()).toBeEnabled()
-    fireEvent.click(activeBox())
+describe('AddEditUserModal', () => {
+  it('asks for no email, and a save sends none', async () => {
+    renderEdit(account({ auth_method: 'local' }))
+    expect(screen.queryByDisplayValue('dana@example.com')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'modal.activeUser' })).toBeNull()
     const body = await save()
-
-    expect(body).toHaveProperty('is_active', false)
-    expect(body).not.toHaveProperty('full_name')
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it.each([true, false])('an untouched SSO save sends is_active as it was (%s)', async (isActive) => {
-    renderEdit(account({ is_active: isActive }))
-
-    const body = await save()
-
-    expect(body).toHaveProperty('is_active', isActive)
-  })
-
-  it('a local user still saves email and name with Active', async () => {
-    renderEdit(account({ auth_method: 'local', oidc_provider: null }))
-
-    fireEvent.click(activeBox())
-    const body = await save()
-
-    expect(body).toMatchObject({ is_active: false, email: 'dana@example.com', full_name: 'Dana' })
-  })
-
-  it('tells SSO users what Active does, not that the IdP manages it', () => {
-    renderEdit(account())
-    expect(screen.getByText('modal.inactiveUsersCannotLogin')).toBeInTheDocument()
+    expect(body).not.toHaveProperty('email')
+    expect(body).toHaveProperty('full_name', 'Dana')
   })
 
   it('names the provider and says active status can be edited', () => {
     renderEdit(account())
     expect(screen.getByText('modal.oidcUserDescriptionEditable Rauthy', { exact: false })).toBeInTheDocument()
-  })
-})
-
-describe('AddEditUserModal SSO email and name', () => {
-  it("lets an admin change an SSO user's email, and saves it", async () => {
-    renderEdit(account())
-
-    const email = screen.getByDisplayValue('dana@example.com')
-    expect(email).toBeEnabled()
-    fireEvent.change(email, { target: { value: 'dana@new.example' } })
-    const body = await save()
-
-    expect(body).toHaveProperty('email', 'dana@new.example')
-    expect(body).not.toHaveProperty('full_name')
-  })
-
-  // The IdP's address can be one the server's email check refuses, so an
-  // untouched save leaves it out rather than fail on it.
-  it('an untouched SSO save leaves the email out', async () => {
-    renderEdit(account({ email: 'admin@localhost' }))
-
-    fireEvent.click(activeBox())
-    const body = await save()
-
-    expect(body).toHaveProperty('is_active', false)
-    expect(body).not.toHaveProperty('email')
-  })
-
-  // The browser's own email check refuses addresses an IdP happily stores, and
-  // a blocked submit would stop even an Active-only save.
-  it("saves an SSO user whose IdP email the browser's email check refuses", async () => {
-    renderEdit(account({ email: 'jörg@example.com' }))
-
-    fireEvent.click(activeBox())
-    const body = await save()
-
-    expect(body).toHaveProperty('is_active', false)
-    expect(body).not.toHaveProperty('email')
   })
 
   it("keeps an SSO user's name locked, with the only managed-by hint", () => {
@@ -166,31 +100,6 @@ describe('AddEditUserModal SSO email and name', () => {
 
     expect(screen.getByDisplayValue('Dana')).toBeDisabled()
     expect(screen.getAllByText('modal.managedByOidc')).toHaveLength(1)
-  })
-})
-
-describe('AddEditUserModal last active admin', () => {
-  // Someone else's card on purpose: the lock is for whoever is the last active
-  // admin, not only when it's you.
-  it.each(['local', 'oidc'] as const)('locks Active on the last active admin, with a hint (%s)', (authMethod) => {
-    renderEdit(account({ auth_method: authMethod, is_admin: true }))
-
-    expect(activeBox()).toBeDisabled()
-    expect(screen.getByText('modal.lastActiveAdminDisableWarning')).toBeInTheDocument()
-  })
-
-  it('leaves Active open on an admin when another admin is active', () => {
-    renderEdit(account({ is_admin: true }), { activeAdminCount: 2 })
-
-    expect(activeBox()).toBeEnabled()
-    expect(screen.queryByText('modal.lastActiveAdminDisableWarning')).not.toBeInTheDocument()
-  })
-
-  it('leaves Active open on a disabled admin, so it can be turned back on', () => {
-    renderEdit(account({ is_admin: true, is_active: false }))
-
-    expect(activeBox()).toBeEnabled()
-    expect(screen.queryByText('modal.lastActiveAdminDisableWarning')).not.toBeInTheDocument()
   })
 })
 
@@ -212,7 +121,7 @@ describe('AddEditUserModal drawer', () => {
     rerender(<AddEditUserModal isOpen={false} user={null} {...props} />)
 
     expect(screen.getByRole('dialog', { name: 'modal.editUser' })).toBeInTheDocument()
-    expect(screen.getByDisplayValue('dana@example.com')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Dana')).toBeInTheDocument()
   })
 
   // The latch holds whoever was open, not the last real user, so an Add after

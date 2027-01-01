@@ -122,12 +122,7 @@ export default function AddEditUserModal({ isOpen, onClose, user: userProp, onSa
     try {
       if (isEditMode) {
         // The IdP resets an SSO user's name on every sign-in, so it isn't sent.
-        // Nothing syncs their email, so an admin can change it. It's only sent
-        // when changed, since the IdP's address can be one the server's email
-        // check refuses (admin@localhost), and that would block every save.
-        const emailChanged = formData.email !== user.email
         await api.put(`/auth/users/${user.id}`, {
-          ...((!isOidc || emailChanged) && { email: formData.email }),
           ...(!isOidc && { full_name: formData.full_name || null }),
           is_active: formData.is_active,
           is_admin: formData.is_admin,
@@ -147,7 +142,8 @@ export default function AddEditUserModal({ isOpen, onClose, user: userProp, onSa
         // Create user
         const response = await api.post('/auth/users', {
           username: formData.username,
-          email: formData.email,
+          // Nobody needs an email here: the app never asks for one.
+          email: `${formData.username.toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'member'}@family.example.com`,
           full_name: formData.full_name || null,
           password: formData.password,
           relationship: formData.relationship || null,
@@ -209,22 +205,6 @@ export default function AddEditUserModal({ isOpen, onClose, user: userProp, onSa
             onChange={(e) => setFormData({ ...formData, username: e.target.value })}
             disabled={isEditMode}
             required={!isEditMode}
-            className="w-full px-3 py-2 bg-garage-bg border border-garage-border rounded-lg text-garage-text focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
-          />
-        </div>
-
-        {/* Email */}
-        <div>
-          <label className="block text-sm font-medium text-garage-text mb-1.5">
-            {t('modal.email')} <span className="text-danger">*</span>
-          </label>
-          {/* The IdP's address may not pass the browser's email check, and that
-              would block every save. The server still checks a changed one. */}
-          <input
-            type={isOidc ? 'text' : 'email'}
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            required
             className="w-full px-3 py-2 bg-garage-bg border border-garage-border rounded-lg text-garage-text focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
           />
         </div>
@@ -346,28 +326,6 @@ export default function AddEditUserModal({ isOpen, onClose, user: userProp, onSa
           />
           {isSelfLastActiveAdmin && (
             <p className="text-xs text-warning mt-1">{t('modal.lastActiveAdminWarning')}</p>
-          )}
-        </div>
-
-        {/* Active Status */}
-        <div>
-          <label className={`flex items-center gap-3 ${isLastActiveAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-            <input
-              type="checkbox"
-              checked={formData.is_active}
-              onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-              disabled={isLastActiveAdmin}
-              className="w-4 h-4 accent-(--accent-solid) bg-garage-bg border-garage-border rounded focus:ring-primary focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            />
-            <span className="text-sm font-medium text-garage-text">
-              {t('modal.activeUser')}
-            </span>
-          </label>
-          <p className="mt-1 ml-7 text-sm text-garage-text-muted">
-            {t('modal.inactiveUsersCannotLogin')}
-          </p>
-          {isLastActiveAdmin && (
-            <p className="mt-1 ml-7 text-xs text-warning">{t('modal.lastActiveAdminDisableWarning')}</p>
           )}
         </div>
 
