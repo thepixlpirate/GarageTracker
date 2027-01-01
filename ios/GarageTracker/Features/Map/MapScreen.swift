@@ -221,6 +221,7 @@ struct MapScreen: View {
                         groups: circles,
                         selected: $circleId,
                         newGroup: { present(.newGroup) },
+                        joinGroup: { present(.joinGroup) },
                         addPerson: { present(.addPerson) },
                         manage: { present(.manageGroup($0)) },
                         close: { withAnimation(.spring(duration: 0.3)) { switcherOpen = false } }
@@ -562,6 +563,9 @@ struct MapScreen: View {
             AddPersonFlow()
         case .newGroup:
             NewGroupFlow { group in circleId = group.id }
+        case .joinGroup:
+            JoinCodeView(keepsEverything: true)
+                .presentationDetents([.medium])
         case .placeLook(let place):
             PlaceLookPicker(place: place) { placeLookVersion += 1 }
                 .presentationDetents([.large])

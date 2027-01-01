@@ -31,6 +31,7 @@ enum HubSheet: Identifiable {
     case groupSettings
     case addPerson
     case newGroup
+    case joinGroup
     case mapType
     case newPlace(Place)
     case editPlace(Place)
@@ -48,6 +49,7 @@ enum HubSheet: Identifiable {
         case .groupSettings: return "groupSettings"
         case .addPerson: return "addPerson"
         case .newGroup: return "newGroup"
+        case .joinGroup: return "joinGroup"
         case .mapType: return "mapType"
         case .newPlace: return "newPlace"
         case .editPlace(let p): return "place-\(p.id)"
@@ -119,6 +121,8 @@ struct GroupSwitcher: View {
     let groups: [CircleInfo]
     @Binding var selected: Int
     var newGroup: () -> Void
+    /// Join someone else's group with their invite code.
+    var joinGroup: () -> Void = {}
     var addPerson: () -> Void
     /// Add or remove people, rename, or leave.
     var manage: (CircleInfo) -> Void = { _ in }
@@ -155,6 +159,14 @@ struct GroupSwitcher: View {
                     Label("New group", systemImage: "plus")
                 }
                 .buttonStyle(.pill(.strong))
+                Button {
+                    close()
+                    joinGroup()
+                } label: {
+                    Label("Join", systemImage: "person.2.badge.plus")
+                }
+                .buttonStyle(.pill(.soft))
+                .accessibilityLabel("Join a group with an invite code")
                 Button {
                     close()
                     addPerson()

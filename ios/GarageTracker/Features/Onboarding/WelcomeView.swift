@@ -204,11 +204,15 @@ struct JoinCodeView: View {
     @State private var working = false
     @State private var error: String?
     @FocusState private var focused: Bool
+    /// Joining from the map: say that nothing of yours goes away.
+    var keepsEverything = false
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Enter your invite code").font(.title2.bold()).padding(.top, 24)
-            Text("It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
+            Text(keepsEverything ? "Join a group" : "Enter your invite code").font(.title2.bold()).padding(.top, 24)
+            Text(keepsEverything
+                 ? "Enter the 8 letters and numbers from the invite, like ABCD-2345. Or just tap the invite link they sent. Your garage, drives, places and groups all stay."
+                 : "It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             TextField("ABCD-2345", text: $code)
                 .font(.system(size: 28, weight: .bold, design: .monospaced))

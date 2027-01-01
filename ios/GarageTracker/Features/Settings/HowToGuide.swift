@@ -24,6 +24,7 @@ struct HowToGuide: View {
                 "Allow location \"Always\" so your family can see you even when the app is closed.",
                 "Turn on notifications for arrivals, SOS alerts and reminders.",
                 "Invite your family: Settings › Members › Invite. They join with the link.",
+                "Got an invite later? Tap the link, or tap the group name on the map › Join. Everything of yours stays.",
              ]),
         Page(id: 1, title: "The family map",
              intro: "See where everyone is, how fast they're going and how much battery they have.",
