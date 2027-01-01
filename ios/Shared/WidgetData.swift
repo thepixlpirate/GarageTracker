@@ -46,7 +46,7 @@ struct WidgetSnapshot: Codable {
         let spentThisMonth: Double
     }
 
-    /// A vehicle's parked spot.
+    /// The pin dropped on the map (like where you parked).
     struct Parked: Codable, Hashable {
         let carId: String
         let carTitle: String

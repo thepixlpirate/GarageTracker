@@ -1912,18 +1912,6 @@ final class AppModel {
 
     /// People to draw on the map: always one icon per person, like Life360.
     var peopleOnMap: [LivePerson] { live.people }
-
-    /// Vehicles to draw on their own: only ones away from their person (a car
-    /// parked at home while they're at work). A car that's with its driver is
-    /// just the person's icon.
-    var vehiclesOnMap: [LivePosition] {
-        live.positions.filter { ride in
-            !live.people.contains { person in
-                let together = CLLocationShim.distance(person.latitude, person.longitude, ride.latitude, ride.longitude) < 150
-                return person.inVin == ride.vin || (together && driver(for: ride.vin)?.userId == person.driver.userId)
-            }
-        }
-    }
 }
 
 /// Great-circle distance in meters, without making CLLocation objects.

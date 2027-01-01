@@ -86,7 +86,6 @@ struct MapTypeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("map.look") private var look = MapLook.standard.rawValue
     @AppStorage("map.showPlaces") private var showPlaces = true
-    @AppStorage("map.showVehicles") private var showVehicles = true
     @AppStorage("map.showItems") private var showItems = true
     @AppStorage("map.businesses") private var businesses = false
     @AppStorage(MapAppearance.key) private var appearance = MapAppearance.phone.rawValue
@@ -156,8 +155,6 @@ struct MapTypeSheet: View {
                     Text("SHOW ON MAP").font(.rounded(12, .bold)).foregroundStyle(.secondary).padding(.top, 8)
                     VStack(spacing: 0) {
                         toggle("Places", "Saved places and their alert circles", "mappin", Color.brand, $showPlaces)
-                        Divider().padding(.leading, 62)
-                        toggle("Vehicles", "Where each vehicle is and how fast", "car.fill", Color.navy, $showVehicles)
                         Divider().padding(.leading, 62)
                         toggle("Pets and items", "Trackers and tags", "tag.fill", .orange, $showItems)
                         Divider().padding(.leading, 62)

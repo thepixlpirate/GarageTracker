@@ -83,7 +83,6 @@ struct CarDetailView: View {
                     documentsStrip
                     tiles
                     healthCard
-                    parkedCard
                 }
                 .padding(.horizontal, 16)
             }
@@ -741,32 +740,6 @@ struct CarDetailView: View {
             }
             .frame(width: 98, height: 7)
             Text(text).font(.rounded(12, .bold)).monospacedDigit().frame(width: 48, alignment: .trailing)
-        }
-    }
-
-    @ViewBuilder private var parkedCard: some View {
-        if let lat = car.parkedLatitude, let lon = car.parkedLongitude {
-            let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Parked").font(.rounded(16, .bold))
-                    Spacer()
-                    if let at = car.parkedAt { Text(Format.ago(at)).font(.rounded(11)).foregroundStyle(.secondary) }
-                }
-                Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 500, longitudinalMeters: 500))) {
-                    Marker(car.title, image: vehicleAsset(car.vehicleType), coordinate: spot)
-                }
-                .frame(height: 139)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .allowsHitTesting(false)
-                Button {
-                    let item = MKMapItem(placemark: MKPlacemark(coordinate: spot))
-                    item.name = car.title
-                    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-                } label: { Label("Walk back to it", systemImage: "figure.walk") }
-                .buttonStyle(.pill(.soft))
-            }
-            .card()
         }
     }
 

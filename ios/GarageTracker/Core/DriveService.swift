@@ -227,7 +227,7 @@ final class DriveService {
         location.startUpdatingLocation()
     }
 
-    /// Stop recording and save the trip (and where the car was left).
+    /// Stop recording and save the trip.
     func finishTrip() {
         location.stopUpdatingLocation()
         motion.stopDeviceMotionUpdates()
@@ -235,11 +235,6 @@ final class DriveService {
         phoneLocked()
         tripStart = nil
         let car = activeCar
-        if let car, let fix = lastFix {
-            car.parkedLatitude = fix.coordinate.latitude
-            car.parkedLongitude = fix.coordinate.longitude
-            car.parkedAt = Date()
-        }
         // Skip tiny "trips" (moving the car in the driveway).
         if tripDistanceKm >= 0.3, let context {
             let trip = Trip(start: start)

@@ -897,7 +897,7 @@ struct ParkedWidget: Widget {
             ParkedWidgetView(snapshot: entry.snapshot)
         }
         .configurationDisplayName("Where I parked")
-        .description("Your parked vehicles, and how long ago.")
+        .description("The pin you dropped on the map, and how long ago.")
         .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -912,21 +912,21 @@ struct ParkedWidgetView: View {
         Group {
             switch family {
             case .accessoryInline:
-                if let spot { Text("\(Image(systemName: "parkingsign.circle")) \(spot.place)") } else { Text("No parked spot") }
+                if let spot { Text("\(Image(systemName: "mappin.circle")) \(spot.place)") } else { Text("No pin yet") }
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 1) {
-                    Label(spot?.carTitle ?? "Parked", systemImage: "parkingsign.circle.fill").font(.headline)
-                    Text(spot?.place ?? "No parked spot yet").lineLimit(1)
+                    Label(spot?.carTitle ?? "My pin", systemImage: "mappin.circle.fill").font(.headline)
+                    Text(spot?.place ?? "Tap the pin button on the map").lineLimit(1)
                     if let spot { Text(spot.since, style: .relative).foregroundStyle(.secondary) }
                 }
             default:
                 VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: "parkingsign.circle.fill")
+                    Image(systemName: "mappin.circle.fill")
                         .font(.system(size: 30, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                     Spacer(minLength: 0)
-                    Text(spot?.carTitle ?? "Parked").font(rounded(13, .bold)).foregroundStyle(.white.opacity(0.85))
-                    Text(spot?.place ?? "No parked spot yet")
+                    Text(spot?.carTitle ?? "My pin").font(rounded(13, .bold)).foregroundStyle(.white.opacity(0.85))
+                    Text(spot?.place ?? "Tap the pin button on the map")
                         .font(rounded(16, .bold)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                     if let spot {
                         Text(spot.since, style: .relative).font(rounded(12)).foregroundStyle(.white.opacity(0.8))
@@ -935,7 +935,7 @@ struct ParkedWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
-        .widgetURL(spot.map { URL(string: "garagetracker://car/\($0.carId)") } ?? URL(string: "garagetracker://garage"))
+        .widgetURL(URL(string: "garagetracker://map"))
         .fontDesign(.rounded)
         .containerBackground(for: .widget) {
             LinearGradient(colors: [Color(red: 0.30, green: 0.52, blue: 0.90), Color(red: 0.11, green: 0.17, blue: 0.27)],

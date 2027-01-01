@@ -119,9 +119,6 @@ extension DemoData {
         truck.fuelUpdated = now
         truck.batteryVolts = 14.1
         truck.troubleCodes = "P0442"
-        truck.parkedLatitude = 39.7840
-        truck.parkedLongitude = -86.1620
-        truck.parkedAt = now.addingTimeInterval(-1_800)
         truck.tankLiters = 98
         truck.plate = "TRK 4821"
 
@@ -129,9 +126,6 @@ extension DemoData {
         crv.trim = "EX-L"
         crv.odometerKm = 41_220
         crv.fuelLevelPct = 23
-        crv.parkedLatitude = home.latitude
-        crv.parkedLongitude = home.longitude
-        crv.parkedAt = now.addingTimeInterval(-3_600)
         crv.plate = "8GFB582"
         // Sam's, shared with you; your truck is shared with Sam.
         crv.shareOwner = "demo-sam"

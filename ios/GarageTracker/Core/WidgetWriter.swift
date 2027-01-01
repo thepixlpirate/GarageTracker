@@ -61,12 +61,11 @@ enum WidgetWriter {
             )
         }
         snapshot.spentThisMonth = snapshot.cars.reduce(0) { $0 + $1.spentThisMonth }
-        snapshot.parked = cars.compactMap { car -> WidgetSnapshot.Parked? in
-            guard let lat = car.parkedLatitude, let lon = car.parkedLongitude, let at = car.parkedAt else { return nil }
-            return WidgetSnapshot.Parked(carId: car.id.uuidString, carTitle: car.title,
-                                         place: parkedPlace(lat: lat, lon: lon, places: app.places), since: at)
+        // The pin you dropped on the map (vehicles aren't on the map).
+        snapshot.parked = ParkingPin.current.map { pin in
+            [WidgetSnapshot.Parked(carId: "pin", carTitle: "My pin",
+                                   place: parkedPlace(lat: pin.latitude, lon: pin.longitude, places: app.places), since: pin.at)]
         }
-        .sorted { $0.since > $1.since }
         snapshot.save()
 
         if last?.people != snapshot.people || last?.cars != snapshot.cars || lastParked != snapshot.parked {
