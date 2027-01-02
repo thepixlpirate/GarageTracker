@@ -108,7 +108,10 @@ async def test_driving_report(client, auth_headers, test_user, clean):
     assert report["score"] == 75  # (10*90 + 30*70) / 40
 
     days = (await client.get("/api/driving/days", headers=auth_headers)).json()["days"]
-    assert days == [start.date().isoformat()] or len(days) == 1
+    # Both drives are within the last hours, so their day (or days, near
+    # midnight) are listed, newest first.
+    assert start.date().isoformat() in days
+    assert days == sorted(days, reverse=True)
 
 
 @pytest.mark.asyncio
