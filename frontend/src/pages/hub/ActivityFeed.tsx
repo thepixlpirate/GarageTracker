@@ -5,8 +5,8 @@
  */
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { BatteryLow, Car, ChevronRight, CloudLightning, Gauge, House, Loader2, Moon, Plane, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BatteryLow, Car, ChevronRight, CloudLightning, Gauge, House, Loader2, Moon, Plane, ShieldCheck, TriangleAlert, X } from 'lucide-react'
 import api from '../../services/api'
 import safetyService from '../../services/safetyService'
 import { useAuth } from '../../contexts/AuthContext'
@@ -46,6 +46,15 @@ export default function ActivityFeed(): ReactElement {
     retry: false,
   })
   const items = [...(feed.data ?? [])].sort((a, b) => b.at.localeCompare(a.at))
+  const queryClient = useQueryClient()
+  // Removing only takes it off your own list; the drive or alert stays.
+  const hide = useMutation({
+    mutationFn: async (ids: string[]) => { await api.post('/activity/hide', { ids }) },
+    onMutate: (ids) => {
+      queryClient.setQueryData<ActivityItem[]>(['hub', 'activity'], (old) => old?.filter((i) => !ids.includes(i.id)))
+    },
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ['hub', 'activity'] }) },
+  })
 
   return (
     <div className="mx-auto max-w-[900px] px-[clamp(16px,3vw,36px)] py-7">
@@ -66,7 +75,18 @@ export default function ActivityFeed(): ReactElement {
         <ChevronRight size={18} aria-hidden className="text-text-mute" />
       </Link>
 
-      <h2 className="mb-3 text-xl font-bold">Last two days</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Last two days</h2>
+        {items.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => { if (window.confirm('Clear everything from your activity list? It only clears your list.')) hide.mutate(items.map((i) => i.id)) }}
+            className="ui-focus-ring rounded-pill px-3 py-1.5 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2"
+          >
+            Clear all
+          </button>
+        ) : null}
+      </div>
       {feed.isLoading ? (
         <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-(--accent-fg)" /></div>
       ) : items.length === 0 ? (
@@ -86,6 +106,15 @@ export default function ActivityFeed(): ReactElement {
                   {item.body ? <p className="truncate text-sm text-text-mute">{item.body}</p> : null}
                 </div>
                 <span className="flex-none text-sm text-text-mute">{ago(item.at)}</span>
+                <button
+                  type="button"
+                  onClick={() => hide.mutate([item.id])}
+                  aria-label={`Remove "${item.title}"`}
+                  title="Remove from your list"
+                  className="ui-focus-ring flex h-8 w-8 flex-none items-center justify-center rounded-full text-text-mute hover:bg-surface-2 hover:text-text"
+                >
+                  <X size={16} aria-hidden />
+                </button>
               </li>
             )
           })}

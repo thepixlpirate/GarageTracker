@@ -497,3 +497,17 @@ class PetRoutine(Base):
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_sent: Mapped[str | None] = mapped_column(String(10))
+
+
+class ActivityHidden(Base):
+    """An activity item someone removed from their own list. Only hides it for
+    them: the drive, alert or arrival itself is left alone for everyone else."""
+
+    __tablename__ = "gt_activity_hidden"
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: The item's id as the activity list gives it ("place-12", "drive-3"...).
+    item_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    hidden_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

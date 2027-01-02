@@ -10,12 +10,18 @@ the server sends everything except what a sender kept from them ("who gets mine"
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.garagetracker import DriveSummary, PersonPlaceEvent, Place, SafetyEvent
+from app.models.garagetracker import (
+    ActivityHidden,
+    DriveSummary,
+    PersonPlaceEvent,
+    Place,
+    SafetyEvent,
+)
 from app.models.user import User
 from app.services.auth import require_auth
 from app.utils.datetime_utils import utc_now
@@ -156,4 +162,44 @@ async def activity(
 
     picked = await alert_picks(db, [i.user_id for i in items])
     items = [i for i in items if gets_alert(picked, current_user.id, i.user_id, i.category)]
-    return items
+    # Ones this person removed from their list.
+    hidden = set(
+        (
+            await db.scalars(
+                select(ActivityHidden.item_id).where(ActivityHidden.user_id == current_user.id)
+            )
+        ).all()
+    )
+    return [i for i in items if i.id not in hidden]
+
+
+class HideIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
+@router.post("/hide", status_code=204)
+async def hide_activity(
+    payload: HideIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Remove items from your own activity list (nobody else's)."""
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    have = set(
+        (
+            await db.scalars(
+                select(ActivityHidden.item_id).where(ActivityHidden.user_id == current_user.id)
+            )
+        ).all()
+    )
+    for item_id in {i[:40] for i in payload.ids} - have:
+        db.add(ActivityHidden(user_id=current_user.id, item_id=item_id))
+    # Older than the list ever reaches: no need to remember them.
+    cutoff = utc_now().replace(tzinfo=None) - timedelta(days=7)
+    await db.execute(
+        delete(ActivityHidden).where(
+            ActivityHidden.user_id == current_user.id, ActivityHidden.hidden_at < cutoff
+        )
+    )
+    await db.commit()
