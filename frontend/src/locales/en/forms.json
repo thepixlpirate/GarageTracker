@@ -251,7 +251,7 @@
     "changingPassword": "Changing Password...",
     "chooseHowToRemove": "Choose how to remove {{name}}",
     "claimMappings": "Claim Mappings",
-    "configureAuth": "Configure Auth",
+    "configureAuth": "Sign-in settings",
     "confirmPassword": "Confirm Password",
     "confirmTransfer": "Confirm Vehicle Transfer",
     "connection": "Connection",
@@ -488,7 +488,7 @@
       "setupStep7": "Save the settings to enable OIDC authentication"
     },
     "localAuth": {
-      "title": "Local Authentication",
+      "title": "Sign-in settings",
       "close": "Close",
       "login": "Login",
       "allFieldsRequired": "All fields are required",

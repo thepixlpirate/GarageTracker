@@ -13,7 +13,6 @@ from app.config import settings
 from app.constants.oidc import SSO_RELINK_WINDOW_MINUTES
 from app.database import get_db
 from app.models.csrf_token import CSRFToken
-from app.models.settings import Setting
 from app.models.user import User
 from app.schemas.user import (
     AdminPasswordReset,
@@ -40,7 +39,6 @@ from app.services.auth import (
     verify_password,
 )
 from app.services.hashed_tokens import issue_csrf_token
-from app.services.settings_service import parse_bool
 from app.utils.datetime_utils import utc_now
 from app.utils.logging_utils import sanitize_for_log
 from app.utils.request_scheme import get_cookie_secure
@@ -488,24 +486,13 @@ async def create_user(
 
     This is the only way to create users after the first admin account is created.
     New users are created as inactive by default and must be activated by an admin.
-    Requires multi_user_enabled setting to be true.
 
     Supports setting relationship type during creation:
     - relationship: One of spouse, child, parent, sibling, grandparent, grandchild, in_law, friend, other
     - relationship_custom: Custom text when relationship is 'other'
     - show_on_family_dashboard: Whether to show on family dashboard (default: false)
     """
-    # Check if multi-user mode is enabled
-    result = await db.execute(select(Setting).where(Setting.key == "multi_user_enabled"))
-    multi_user_setting = result.scalar_one_or_none()
-
-    # No row allows; a saved value must read as on, so a blank one refuses (R4).
-    if multi_user_setting is not None and not parse_bool(multi_user_setting.value, default=False):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Multi-user mode is disabled. Enable it in Settings > System to create additional users.",
-        )
-
+    # A family always has more than one person: there's no "multi-user" switch.
     # Check if username already exists
     result = await db.execute(select(User).where(User.username == user_data.username))
     if result.scalar_one_or_none():

@@ -16,7 +16,6 @@ import {
 import { toast } from 'sonner'
 import api from '@/services/api'
 import { getActionErrorMessage } from '@/utils/httpErrorHandler'
-import { isSettingOn } from '@/utils/settingSwitch'
 import { useAuth } from '@/contexts/AuthContext'
 import { familyService } from '@/services/familyService'
 import type { FamilyMemberData } from '@/types/family'
@@ -54,7 +53,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
   const [allMembers, setAllMembers] = useState<FamilyMemberData[]>([])
   const [membersLoaded, setMembersLoaded] = useState(true)
   const [authMode, setAuthMode] = useState<string>('none')
-  const [multiUserEnabled, setMultiUserEnabled] = useState<string>('false')
   const [loading, setLoading] = useState(true)
   const [updatingUserId, setUpdatingUserId] = useState<number | null>(null)
 
@@ -68,7 +66,8 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
   // Derived state
   const authEverEnabled = users.length > 0
   const activeAdminCount = users.filter(u => u.is_admin && u.is_active).length
-  const shouldLoadUsers = authMode === 'oidc' || (authMode === 'local' && isSettingOn(multiUserEnabled))
+  // A family always has more than one person, so signed-in modes always list them.
+  const shouldLoadUsers = authMode === 'oidc' || authMode === 'local'
 
   // Stats (active users only, computed from allMembers)
   const totalMembers = allMembers.length
@@ -143,12 +142,10 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
         settingsMap[s.key] = s.value || ''
       })
       const fetchedAuthMode = settingsMap.auth_mode || 'none'
-      const fetchedMultiUser = settingsMap.multi_user_enabled || 'false'
       setAuthMode(fetchedAuthMode)
-      setMultiUserEnabled(fetchedMultiUser)
 
       // Load users if auth mode warrants it
-      const shouldLoad = fetchedAuthMode === 'oidc' || (fetchedAuthMode === 'local' && isSettingOn(fetchedMultiUser))
+      const shouldLoad = fetchedAuthMode === 'oidc' || fetchedAuthMode === 'local'
       if (shouldLoad) {
         try {
           const usersRes = await api.get('/auth/users')
@@ -299,25 +296,6 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
     void reloadAll()
   }
 
-  const handleMultiUserToggle = async (enabled: boolean) => {
-    const newValue = enabled ? 'true' : 'false'
-    setMultiUserEnabled(newValue)
-    try {
-      await api.post('/settings/batch', {
-        settings: { multi_user_enabled: newValue },
-      })
-      toast.success(
-        enabled
-          ? t('familyManagementModal.multiUserModeEnabled')
-          : t('familyManagementModal.multiUserModeDisabled')
-      )
-      await reloadAll()
-    } catch {
-      toast.error(t('modal.failedToUpdateMultiUser'))
-      setMultiUserEnabled(enabled ? 'false' : 'true') // Revert
-    }
-  }
-
   // ─── Helpers ─────────────────────────────────────────────────────────
 
   /** Synthetic FamilyMemberData for inactive users (backend excludes them). */
@@ -415,22 +393,7 @@ export default function FamilyManagementModal({ isOpen, onClose }: FamilyManagem
 
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            {/* Multi-user toggle (local auth only) */}
-            {authMode === 'local' ? (
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isSettingOn(multiUserEnabled)}
-                  onChange={(e) => void handleMultiUserToggle(e.target.checked)}
-                  className="w-4 h-4 accent-(--accent-solid) bg-garage-bg border-garage-border rounded focus:ring-primary focus:ring-2"
-                />
-                <span className="text-sm font-medium text-garage-text">
-                  {t('familyManagementModal.multiUserMode')}
-                </span>
-              </label>
-            ) : (
-              <div />
-            )}
+            <div />
 
             <div className="flex items-center gap-2">
               {authMode === 'local' && (

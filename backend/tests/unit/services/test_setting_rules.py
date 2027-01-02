@@ -100,7 +100,6 @@ UI_WRITTEN_KEYS: dict[str, tuple[str, ...]] = {
         "auto_archive_inactive_days",
         "auth_mode",
     ),
-    "components/modals/FamilyManagementModal.tsx": ("multi_user_enabled",),
     "components/settings/InstanceUnitDefaultsCard.tsx": ("default_unit_prefs",),
     "e2e/household-timezone.spec.ts": ("timezone",),
 }

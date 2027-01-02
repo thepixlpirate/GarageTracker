@@ -131,7 +131,7 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "encrypted": False,
     },
     "multi_user_enabled": {
-        "value": "false",
+        "value": "true",
         "category": "security",
         "description": "Enable multi-user mode (allows creating additional users beyond first admin)",
         "encrypted": False,

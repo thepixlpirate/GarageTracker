@@ -39,7 +39,6 @@ from app.services.hours_service import latest_engine_hours_and_date
 from app.services.odometer_service import latest_odometer_km_and_date
 from app.services.reminder_service import count_pending_reminders
 from app.services.service_visit_service import service_visit_cost_load_options
-from app.services.settings_service import SettingsService
 from app.utils.household_time import household_today
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -532,7 +531,8 @@ async def get_dashboard(
 
     fleet_health = await calculate_fleet_health(db, vehicle_stats)
 
-    multi_user_enabled = await SettingsService.get_bool(db, "multi_user_enabled", default=False)
+    # Always on: a family has more than one person.
+    multi_user_enabled = True
 
     return DashboardResponse(
         total_vehicles=len(vehicle_stats),
