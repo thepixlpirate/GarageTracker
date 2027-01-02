@@ -145,7 +145,7 @@ struct SOSFlowView: View {
                         .font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .padding(.horizontal, 25)
                 } else {
-                    recipientsCard(onDark: false,
+                    recipientsCard(onDark: Self.phoneScheme == .dark,
                                    title: "Your location & live status will be sent to",
                                    footer: "Your SOS will go to \(reach) \(reach == 1 ? "person" : "people").")
                 }
@@ -329,12 +329,12 @@ struct SOSFlowView: View {
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .fixedSize(horizontal: people.count + safety.contacts.count <= 2, vertical: false)
             }
-            Text(footer).font(.rounded(12)).foregroundStyle(ink.opacity(0.55))
+            Text(footer).font(.rounded(13)).foregroundStyle(ink.opacity(0.75))
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(onDark ? AnyShapeStyle(Color.white.opacity(0.06)) : AnyShapeStyle(Color.white.opacity(0.75)),
+        .background(onDark ? AnyShapeStyle(Color.white.opacity(0.1)) : AnyShapeStyle(Color.white.opacity(0.9)),
                     in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(glass.opacity(0.14), lineWidth: 1))
         .padding(.horizontal, 22)
