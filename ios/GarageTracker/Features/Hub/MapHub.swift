@@ -735,6 +735,8 @@ private struct PeopleTab: View {
     let people: [LivePerson]
     var present: (HubSheet) -> Void
     var focus: (CLLocationCoordinate2D) -> Void
+    /// Family members the map has no spot for yet, so they're still listed.
+    @State private var waiting: [FamilyMember] = []
 
     var body: some View {
         if !app.hasFamily {
@@ -749,6 +751,8 @@ private struct PeopleTab: View {
             }
             .card()
         }
+        Color.clear.frame(height: 0)
+            .task(id: people.map(\.driver.userId)) { await findWaiting() }
         ForEach(people) { person in
             Button {
                 focus(person.coordinate)
@@ -758,9 +762,33 @@ private struct PeopleTab: View {
             }
             .buttonStyle(.plain)
         }
+        ForEach(waiting) { member in
+            HStack(spacing: 12) {
+                PersonAvatar(driver: member.asDriver, size: 50)
+                    .opacity(0.6)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(member.name).font(.rounded(16, .bold))
+                    Text(member.phones == 0 ? "Hasn't joined yet"
+                         : member.shareLocation ? "No location yet. Opening GarageTracker on their phone sends it."
+                         : "Not sharing their location")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .card()
+        }
         if app.hasFamily {
             HubAddRow(title: "Add a person", symbol: "person.badge.plus") { present(.addPerson) }
         }
+    }
+
+    /// Only when there are no groups: with groups, the family list includes
+    /// people you're not meant to see.
+    private func findWaiting() async {
+        guard app.hasFamily, !app.isDemo else { waiting = []; return }
+        guard await app.circles().isEmpty, let members = try? await app.members() else { waiting = []; return }
+        let shown = Set(people.map(\.driver.userId))
+        waiting = members.filter { !$0.isYou && !shown.contains($0.userId) }
     }
 
     private func statusLine(_ person: LivePerson) -> String {

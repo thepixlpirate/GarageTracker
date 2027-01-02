@@ -175,7 +175,9 @@ enum Badges {
     /// Look over this phone's drives, cars and setup, and record any new levels.
     /// Returns everyone's progress, newest earned first within each group.
     @MainActor @discardableResult
-    static func update(context: ModelContext, contacts: Int, places: [String]) -> [BadgeProgress] {
+    /// `settled`: places and contacts have really loaded, so a badge that
+    /// follows them can be taken away if they're gone.
+    static func update(context: ModelContext, contacts: Int, places: [String], settled: Bool = true) -> [BadgeProgress] {
         var state = load()
         let now = Date()
         let cal = Calendar.current
@@ -360,7 +362,7 @@ enum Badges {
             var had = state.levels[def.id] ?? 0
             // "Places set" and "Ready for anything" follow what's saved right
             // now: delete the places or contacts and the badge goes too.
-            if Self.followsNow.contains(def.id), reached < had {
+            if settled, Self.followsNow.contains(def.id), reached < had {
                 had = reached
                 state.levels[def.id] = reached
                 state.earnedAt[def.id] = nil

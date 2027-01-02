@@ -112,6 +112,7 @@ struct RootView: View {
         // Keep the widgets current, with or without a server.
         .onChange(of: scenePhase) { _, phase in
             if app.phase == .ready, phase != .active { WidgetWriter.update(app) }
+            if app.phase == .ready, phase == .active, !app.isDemo { app.tracking.checkIn() }
         }
         .task(id: refreshKey) {
             if app.phase == .ready { WidgetWriter.update(app) }

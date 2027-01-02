@@ -413,13 +413,17 @@ final class AppModel {
     /// A badge just earned, shown once you're parked.
     var newBadge: BadgeProgress?
     @ObservationIgnored var lastTripEnd: Date?
+    /// Places have come in at least once since the app opened, so an empty
+    /// list really means none (not "not loaded yet").
+    @ObservationIgnored var placesLoaded = false
 
     func updateBadges() {
         Badges.demo = isDemo
         badges = Badges.update(
             context: localStore.mainContext,
             contacts: safety.contacts.count,
-            places: places.map(\.name)
+            places: places.map(\.name),
+            settled: placesLoaded || isDemo || client == nil && !cloudReady
         )
         showNextBadge()
     }
@@ -627,6 +631,9 @@ final class AppModel {
             live = newLive
             vehicles = garage.vehicles
             profile = me
+            // The family can see "Sharing location" for you, so the phone has to
+            // be sending. (Joining used to leave it switched off on the phone.)
+            if me.shareLocation && !tracking.isEnabled { tracking.setEnabled(true) }
             await ServerShared.update(garage.vehicles, client: client, context: localStore.mainContext)
             if waitingForApproval {
                 // Just let in: start sharing this phone's location.
@@ -639,7 +646,10 @@ final class AppModel {
                                           "radius_m": local.radiusM, "notify": local.notify]
                 if (try? await client.send("POST", "/api/places", body: up) as Place) != nil { PhonePlaces.remove(local) }
             }
-            if let saved: [Place] = try? await client.get("/api/places") { places = saved }
+            if let saved: [Place] = try? await client.get("/api/places") {
+                places = saved
+                placesLoaded = true
+            }
             // Older servers don't have this; it just stays empty.
             phonesWaiting = ((try? await client.get("/api/app/devices/waiting")) as [WaitingPhone]?)?
                 .filter { $0.id != defaults.integer(forKey: Key.deviceId) } ?? []
@@ -867,6 +877,7 @@ final class AppModel {
                 }
             }
             places = cloud.places() + PhonePlaces.all
+            if cloud.lastError == nil { placesLoaded = true }
             offlineSince = cloud.lastError == nil ? nil : offlineSince
             if cloud.lastError == nil { saveOffline() }
         }

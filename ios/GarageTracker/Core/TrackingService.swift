@@ -33,6 +33,8 @@ final class TrackingService {
     private(set) var batterySaver = false
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var lastSent: Date?
+    /// Send the next fix whatever the usual "only if useful" rule says.
+    @ObservationIgnored private var forceNext = false
     private(set) var queued = 0
     private(set) var lastError: String?
     private(set) var isResting = false
@@ -114,6 +116,20 @@ final class TrackingService {
     func configureCloud(_ on: Bool) {
         viaCloud = on
         configure(ingestURL: ingestURL, identifier: identifier)
+    }
+
+    /// The app just came to the front: send where you are right now, even if
+    /// you haven't moved. Sitting still for hours stops the GPS to save
+    /// battery, so without this the family sees "Updated 2 hr. ago".
+    func checkIn() {
+        guard isEnabled, isConfigured else { return }
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            forceNext = true
+            manager.requestLocation()
+        default:
+            break
+        }
     }
 
     func setEnabled(_ on: Bool) {
@@ -249,7 +265,9 @@ final class TrackingService {
     }
 
     private func enqueueIfUseful(_ location: CLLocation) {
-        if let last = lastQueued {
+        if forceNext {
+            forceNext = false
+        } else if let last = lastQueued {
             let seconds = location.timestamp.timeIntervalSince(last.timestamp)
             let meters = location.distance(from: last)
             // Moving: every ~15 s or 50 m. Still: once every 5 minutes is plenty.
