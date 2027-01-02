@@ -137,10 +137,18 @@ async def im_ok(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> SafetyEventOut:
-    """End your own SOS or crash alert, and tell everyone you're OK."""
+    """End your own SOS or crash alert, and tell everyone you're OK.
+
+    Also stops a ring: by whoever started it, or by the person whose phone
+    is ringing (so the one ringing sees it was stopped)."""
     user = _signed_in(current_user)
     event = await db.get(SafetyEvent, event_id)
-    if event is None or event.user_id != user.id:
+    rung_here = (
+        event is not None
+        and event.kind == "ring"
+        and (event.message or "").startswith(f"@{user.id} ")
+    )
+    if event is None or (event.user_id != user.id and not rung_here):
         raise HTTPException(status_code=404, detail="Alert not found")
     if event.resolved_at is None:
         event.resolved_at = _now()

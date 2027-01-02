@@ -1700,6 +1700,17 @@ final class AppModel {
         return event.id
     }
 
+    /// Whether the person being rung has stopped it from their phone.
+    func ringStopped(_ id: Int?) async -> Bool {
+        guard let id, !isDemo else { return false }
+        if usesCloud {
+            await cloud.refresh()
+            return cloud.safetyEvents(hours: 1).first { $0.id == id }?.resolvedAt != nil
+        }
+        let events: [SafetyEvent]? = try? await requireClient().get("/api/safety/events?hours=1")
+        return events?.first { $0.id == id }?.resolvedAt != nil
+    }
+
     /// Stop a ring you started.
     func stopRing(_ id: Int?) async {
         guard let id, !isDemo else { return }

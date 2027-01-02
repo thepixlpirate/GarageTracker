@@ -163,8 +163,7 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let who = app.safety.ringingFrom {
                 Button {
-                    PhoneRinger.shared.stop()
-                    app.safety.ringingFrom = nil
+                    app.safety.stopRingHere()
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "speaker.wave.3.fill").font(.title2).symbolEffect(.variableColor.iterative)

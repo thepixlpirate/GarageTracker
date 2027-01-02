@@ -881,6 +881,8 @@ struct RingSheet: View {
     @State private var started: Date?
     @State private var problem: String?
     @State private var working = false
+    /// They stopped it from their phone.
+    @State private var stoppedByThem = false
     private static let seconds = 30
 
     private var first: String { person.driver.firstName }
@@ -906,7 +908,13 @@ struct RingSheet: View {
                     .background(Color.brand.gradient, in: Circle())
             }
             .frame(height: 140)
-            if ringing {
+            if stoppedByThem {
+                Label("\(first) stopped the ringing", systemImage: "checkmark.circle.fill")
+                    .font(.rounded(22, .bold)).foregroundStyle(Color.brand)
+                Text("They found their phone.").font(.rounded(14)).foregroundStyle(.secondary)
+                Button("Done") { dismiss() }
+                    .buttonStyle(.pill(.brand))
+            } else if ringing {
                 Text("Ringing \(first)'s phone").font(.rounded(24, .bold))
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let left = max(0, Self.seconds - Int(context.date.timeIntervalSince(started ?? .now)))
@@ -942,6 +950,21 @@ struct RingSheet: View {
         .padding(.horizontal, 24)
         .padding(.top, 20)
         .animation(.snappy, value: ringing)
+        .animation(.snappy, value: stoppedByThem)
+        // While it rings, check every few seconds whether they stopped it.
+        .task(id: ringing) {
+            guard ringing else { return }
+            while ringing && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                guard ringing else { return }
+                if await app.ringStopped(ringId) {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    stoppedByThem = true
+                    ringing = false
+                    return
+                }
+            }
+        }
     }
 
     private func ring() {
@@ -950,6 +973,7 @@ struct RingSheet: View {
         Task {
             defer { working = false }
             do {
+                stoppedByThem = false
                 ringId = try await app.ring(person.driver.userId)
                 started = .now
                 ringing = true

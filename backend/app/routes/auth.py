@@ -736,6 +736,12 @@ async def delete_user(
         # cascade deletes the links first and the ORM's delete finds nothing.
         await db.flush()
 
+    # CSRF tokens hang off User through an ORM backref, so deleting the user
+    # makes the ORM blank their user_id (NOT NULL) instead of letting the FK
+    # cascade. Clear them first. (An invited person who used the app has some.)
+    from app.models.csrf_token import CSRFToken
+
+    await db.execute(delete(CSRFToken).where(CSRFToken.user_id == user_id))
     await db.delete(user)
 
     if active_admins >= 1:

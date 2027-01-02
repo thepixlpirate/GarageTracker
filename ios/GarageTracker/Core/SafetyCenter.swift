@@ -83,13 +83,22 @@ final class SafetyCenter {
     /// Someone in the family is ringing this phone (their name), so it can be found.
     var ringingFrom: String?
     /// Which ring request is playing, so the sender can stop it.
-    @ObservationIgnored private var ringingId: Int?
+    @ObservationIgnored private(set) var ringingId: Int?
     /// Someone else's SOS or crash alert, shown full screen until you close it.
     var incomingSOS: SafetyEvent?
     /// "Sam is safe": their alert was cancelled.
     var safeNow: String?
     /// Alerts you've closed, so they don't open again.
     @ObservationIgnored private var closedAlerts: Set<Int> = Set(UserDefaults.standard.array(forKey: "sos.closed") as? [Int] ?? [])
+
+    /// Stop a ring on this phone, and let whoever started it know.
+    func stopRingHere() {
+        PhoneRinger.shared.stop()
+        ringingFrom = nil
+        let id = ringingId
+        ringingId = nil
+        Task { await app?.stopRing(id) }
+    }
 
     func closeIncoming() {
         if let id = incomingSOS?.id {
