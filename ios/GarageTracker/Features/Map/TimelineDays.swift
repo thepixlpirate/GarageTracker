@@ -87,14 +87,13 @@ struct TimelineCalendarSheet: View {
                     pick(day)
                     dismiss()
                 }
-                .frame(height: 380)
                 HStack(spacing: 6) {
                     Circle().fill(Color.brand).frame(width: 7, height: 7)
                     Text("A drive that day").font(.rounded(12)).foregroundStyle(.secondary)
                 }
-                Spacer()
             }
             .padding(.horizontal)
+            .frame(maxHeight: .infinity, alignment: .top)
             .navigationTitle("\(name)'s days")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,8 +123,18 @@ private struct DriveCalendar: UIViewRepresentable {
         selection.setSelected(day, animated: false)
         view.selectionBehavior = selection
         view.visibleDateComponents = day
-        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        view.setContentCompressionResistancePriority(.required, for: .vertical)
         return view
+    }
+
+    /// As tall as the month needs (six rows of days in some months), so
+    /// nothing is cut off at the bottom.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UICalendarView, context: Context) -> CGSize? {
+        let width = proposal.width ?? 360
+        let fit = uiView.systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                                 withHorizontalFittingPriority: .required,
+                                                 verticalFittingPriority: .fittingSizeLevel)
+        return CGSize(width: width, height: max(fit.height, 470))
     }
 
     func updateUIView(_ view: UICalendarView, context: Context) {

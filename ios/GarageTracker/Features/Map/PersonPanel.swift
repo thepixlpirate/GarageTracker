@@ -90,7 +90,7 @@ struct PersonPanelContent: View {
                                   driveDays: driveDays) { day in
                 Task { await jump(to: day) }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
     }
 
