@@ -530,6 +530,45 @@ async def driving_report(
     )
 
 
+def _utc_naive(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
+
+
+class DriveDays(BaseModel):
+    #: Local days (YYYY-MM-DD) with at least one drive, newest first.
+    days: list[date]
+
+
+@router.get("/api/driving/days", response_model=DriveDays)
+async def drive_days(
+    user_id: int | None = Query(None),
+    days: int = Query(90, ge=1, le=366),
+    tz_offset_minutes: int = Query(0, ge=-840, le=840),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> DriveDays:
+    """Which days someone drove, for the timeline's calendar to mark."""
+    me = _signed_in(current_user)
+    who = user_id or me.id
+    if who not in await visible_user_ids(db, current_user):
+        raise HTTPException(status_code=404, detail="Person not found")
+    from app.services.safety_service import full_sharing_with
+
+    if not await full_sharing_with(db, current_user, who):
+        return DriveDays(days=[])
+    starts = (
+        await db.scalars(
+            select(DriveSummary.started_at).where(
+                DriveSummary.user_id == who,
+                DriveSummary.started_at >= _now() - timedelta(days=days),
+            )
+        )
+    ).all()
+    shift = timedelta(minutes=tz_offset_minutes)
+    local = {(_utc_naive(s) - shift).date() for s in starts}
+    return DriveDays(days=sorted(local, reverse=True))
+
+
 # MARK: - Circles
 
 

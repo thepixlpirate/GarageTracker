@@ -278,6 +278,8 @@ struct HubPanel<Accessory: View>: View {
     @State private var lastPanelMove = Date.distantPast
     /// The list is scrolled to its very top.
     @State private var atTop = true
+    /// The timeline day that has taken the name's place at the top.
+    @State private var stickyDay: Date?
     @State private var drivingFor: Driver?
     /// The little bubble under the distance or battery pill.
     @State private var pillBubble: PillBubble?
@@ -296,13 +298,32 @@ struct HubPanel<Accessory: View>: View {
                         // photo below, so they stretch in front of it).
                         Color.clear.frame(height: 42)
                         // The name right under their photo, then the buttons.
-                        Text(person.driver.name)
-                            .font(.rounded(24, .bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                            .padding(.top, -2)
+                        // Their name, until a day in their timeline scrolls up:
+                        // then that day takes its place, and each earlier day
+                        // pushes the one before it out (like Life360).
+                        ZStack {
+                            if let day = stickyDay {
+                                DayPill(date: day) {
+                                    NotificationCenter.default.post(name: .timelineCalendar, object: nil)
+                                }
+                                .id(day)
+                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                        removal: .move(edge: .top).combined(with: .opacity)))
+                            } else {
+                                Text(person.driver.name)
+                                    .font(.rounded(24, .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                                    .frame(maxWidth: .infinity)
+                                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity),
+                                                            removal: .move(edge: .top).combined(with: .opacity)))
+                            }
+                        }
+                        .frame(height: 44)
+                        .clipped()
+                        .animation(.snappy(duration: 0.28), value: stickyDay)
+                        .padding(.horizontal, 20)
+                        .padding(.top, -2)
                         PersonActionBar(person: person)
                             .zIndex(2)
                         .onChange(of: person.id) { _, _ in pillBubble = nil }
@@ -379,6 +400,13 @@ struct HubPanel<Accessory: View>: View {
                     .padding(.bottom, 120)
                 }
                 .coordinateSpace(name: "panelScroll")
+                .onPreferenceChange(StickyDayKey.self) { day in
+                    let next = selected == nil ? nil : day
+                    if next != stickyDay { stickyDay = next }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .timelineExpand)) { _ in
+                    withAnimation(.spring(duration: 0.4)) { height = .high }
+                }
                 .onPreferenceChange(PanelScrollTop.self) { value in
                     // iOS 18 reports the scroll position itself (more reliable).
                     if #unavailable(iOS 18) { atTop = value >= -1 }
@@ -435,6 +463,7 @@ struct HubPanel<Accessory: View>: View {
             .animation(.interactiveSpring, value: drag)
         }
         .onChange(of: selected?.id) { _, _ in
+            stickyDay = nil
             withAnimation(.spring(duration: 0.4)) { height = .middle }
         }
     }

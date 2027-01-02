@@ -51,6 +51,7 @@ jobs:
           tests/unit/services/livelink_sources/test_registry.py
           tests/services/test_location_service.py
           tests/integration/test_app_devices.py::test_invite_without_a_group_joins_the_inviters_groups
+          tests/integration/test_safety.py::test_driving_report
 
   image:
     name: Build image

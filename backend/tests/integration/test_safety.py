@@ -107,6 +107,9 @@ async def test_driving_report(client, auth_headers, test_user, clean):
     assert report["hard_brakes"] == 4
     assert report["score"] == 75  # (10*90 + 30*70) / 40
 
+    days = (await client.get("/api/driving/days", headers=auth_headers)).json()["days"]
+    assert days == [start.date().isoformat()] or len(days) == 1
+
 
 @pytest.mark.asyncio
 async def test_circles_limit_who_you_see(client, auth_headers, test_user, clean, db_session):

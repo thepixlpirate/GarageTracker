@@ -23,6 +23,19 @@ struct PersonPanelContent: View {
     @State private var iconTapAt = Date.distantPast
     @State private var placeAlertsVersion = 0
     @State private var lookVersion = 0
+    /// Today, then earlier days as you scroll down.
+    @State private var days: [TimelineDay] = []
+    /// How far back has been looked at (a day is fetched once).
+    @State private var oldestLooked = Date()
+    @State private var loadingMore = false
+    @State private var noMore = false
+    @State private var headings: [Date: CGFloat] = [:]
+    @State private var showCalendar = false
+    @State private var driveDays: Set<DateComponents> = []
+    @State private var jumpTo: Date?
+
+    /// About how far back the server keeps a trail.
+    private static let daysBack = 90
 
     private var isMe: Bool { person.driver.userId == app.profile?.userId }
 
@@ -60,10 +73,76 @@ struct PersonPanelContent: View {
                 day = await app.historyDay(userId: person.driver.userId, date: Date())
                 report = await app.drivingReport(userId: person.driver.userId)
                 if let day { drives = DayDrive.split(day, summaries: report?.recent ?? []) }
+                let today = Calendar.current.startOfDay(for: Date())
+                days = [TimelineDay(date: today, stops: day?.stops ?? [], drives: drives)]
+                oldestLooked = today
+                noMore = false
             }
             onSince(currentStop?.startedAt)
             loaded = true
         }
+        .onPreferenceChange(DayHeadingKey.self) { headings = $0 }
+        .preference(key: StickyDayKey.self, value: stickyDay)
+        .onReceive(NotificationCenter.default.publisher(for: .timelineCalendar)) { _ in openCalendar() }
+        .sheet(isPresented: $showCalendar) {
+            TimelineCalendarSheet(name: person.driver.firstName, selected: stickyDay ?? Date(),
+                                  earliest: Date().addingTimeInterval(-Double(Self.daysBack) * 86_400),
+                                  driveDays: driveDays) { day in
+                Task { await jump(to: day) }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// The day heading that has scrolled up under the panel's top edge.
+    private var stickyDay: Date? {
+        headings.filter { $0.value <= 2 }.max { $0.value < $1.value }?.key
+    }
+
+    private func openCalendar() {
+        showCalendar = true
+        Task { driveDays = await app.driveDays(userId: person.driver.userId) }
+    }
+
+    /// Fetch earlier days until one has something in it (or the trail ends).
+    /// With a target day, keep going until that day is loaded.
+    private func loadMore(until target: Date? = nil) async {
+        guard !loadingMore, !noMore else { return }
+        loadingMore = true
+        defer { loadingMore = false }
+        let cal = Calendar.current
+        let limit = cal.date(byAdding: .day, value: -Self.daysBack, to: cal.startOfDay(for: Date())) ?? .distantPast
+        let goal = target.map { cal.startOfDay(for: $0) }
+        var tries = 0
+        while goal != nil || tries < 14 {
+            guard let next = cal.date(byAdding: .day, value: -1, to: oldestLooked), next >= limit else {
+                noMore = true
+                return
+            }
+            oldestLooked = next
+            tries += 1
+            let found = await app.historyDay(userId: person.driver.userId, date: next.addingTimeInterval(12 * 3600))
+            let entry = TimelineDay(date: next, stops: found?.stops ?? [],
+                                    drives: found.map { DayDrive.split($0, summaries: report?.recent ?? []) } ?? [])
+            if !entry.isEmpty || next == goal { days.append(entry) }
+            if let goal {
+                if next <= goal { return }
+            } else if !entry.isEmpty {
+                return
+            }
+        }
+        // Two weeks in a row with nothing: that's the end of what's kept.
+        noMore = true
+    }
+
+    /// Picked in the calendar: load back to that day and scroll to it.
+    private func jump(to picked: Date) async {
+        let day = Calendar.current.startOfDay(for: picked)
+        if day < oldestLooked { await loadMore(until: day) }
+        NotificationCenter.default.post(name: .timelineExpand, object: nil)
+        try? await Task.sleep(for: .milliseconds(350))
+        jumpTo = days.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.date
+            ?? days.last { $0.date >= day }?.date
     }
 
     // MARK: Where they are
@@ -263,38 +342,65 @@ struct PersonPanelContent: View {
         var time: Date { id }
     }
 
-    private var items: [Item] {
-        let stops = (day?.stops ?? []).map(Item.stop)
-        return (stops + drives.map(Item.drive)).sorted { $0.time > $1.time }
-    }
 
     private var todaySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) • Activity Timeline")
-                    .font(.rounded(16, .bold))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer()
-                if !drives.isEmpty {
-                    Text("\(drives.count) \(drives.count == 1 ? "trip" : "trips") • \(Format.distance(km: drives.reduce(0) { $0 + $1.distanceKm }))")
-                        .font(.rounded(11)).foregroundStyle(.secondary)
+        ScrollViewReader { proxy in
+            // Not lazy: every day's heading has to keep reporting where it is.
+            VStack(alignment: .leading, spacing: 12) {
+                if !loaded {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                }
+                ForEach(days) { entry in
+                    daySection(entry)
+                }
+                if loaded && !noMore {
+                    ProgressView()
+                        .frame(maxWidth: .infinity).padding()
+                        .onAppear { Task { await loadMore() } }
+                } else if loaded && days.count > 1 {
+                    Text("That's as far back as \(person.driver.firstName)'s history goes.")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
             }
-            .padding(.top, 4)
-            if !loaded {
-                ProgressView().frame(maxWidth: .infinity).padding()
-            } else if items.isEmpty {
-                Text("Nothing yet today.").font(.rounded(12)).foregroundStyle(.secondary).card()
+            .onChange(of: jumpTo) { _, day in
+                guard let day else { return }
+                withAnimation(.snappy) { proxy.scrollTo(day, anchor: .top) }
+                jumpTo = nil
             }
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TimelineEntry(last: index == items.count - 1, label: timelineLabel(item)) {
+        }
+    }
+
+    private func daySection(_ entry: TimelineDay) -> some View {
+        let entries = entryItems(entry)
+        let isToday = Calendar.current.isDateInToday(entry.date)
+        return VStack(alignment: .leading, spacing: 12) {
+            DayPill(date: entry.date, trailing: entry.drives.isEmpty ? nil
+                    : "\(entry.drives.count) \(entry.drives.count == 1 ? "trip" : "trips") • \(Format.distance(km: entry.drives.reduce(0) { $0 + $1.distanceKm }))") {
+                openCalendar()
+            }
+            .background(GeometryReader { g in
+                Color.clear.preference(key: DayHeadingKey.self, value: [entry.date: g.frame(in: .named("panelScroll")).minY])
+            })
+            .padding(.top, 4)
+            if entries.isEmpty {
+                Text(isToday ? "Nothing yet today." : "Nothing this day.")
+                    .font(.rounded(12)).foregroundStyle(.secondary).card()
+            }
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, item in
+                TimelineEntry(last: index == entries.count - 1, label: timelineLabel(item)) {
                     switch item {
                     case let .drive(drive): TimelineDriveCard(drive: drive, driver: person.driver)
-                    case let .stop(stop): StopCard(stop: stop, isNow: stop.id == currentStop?.id, who: person.driver.firstName, personId: person.driver.userId)
+                    case let .stop(stop): StopCard(stop: stop, isNow: isToday && stop.id == currentStop?.id, who: person.driver.firstName, personId: person.driver.userId)
                     }
                 }
             }
         }
+        .id(entry.date)
+    }
+
+    private func entryItems(_ entry: TimelineDay) -> [Item] {
+        (entry.stops.map(Item.stop) + entry.drives.map(Item.drive)).sorted { $0.time > $1.time }
     }
 
     private func timelineLabel(_ item: Item) -> String {
