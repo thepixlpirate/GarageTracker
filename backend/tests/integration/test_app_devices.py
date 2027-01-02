@@ -187,3 +187,56 @@ async def test_invite_without_a_group_joins_the_inviters_groups(
         await db_session.execute(delete(CircleMember).where(CircleMember.circle_id == circle_id))
         await db_session.execute(delete(Circle).where(Circle.id == circle_id))
         await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_invited_person_can_be_deleted_after_using_the_app(
+    client, db_session, test_user, clean_devices
+):
+    """Invite someone, they pair and share, then the admin removes them in
+    the app and deletes them on the website. Nothing they touched may block it."""
+    from app.models.garagetracker import CircleMember
+    from app.models.user import User
+
+    web = await _web_headers(client, test_user["username"])
+    made = await client.post("/api/app/invite", json={"name": "Del Test-Person"}, headers=web)
+    assert made.status_code == 200, made.text
+    invite = made.json()
+    try:
+        client.cookies.clear()
+        paired = await client.post(
+            "/api/app/pair", json={"code": invite["code"], "device_name": "Test phone"}
+        )
+        assert paired.status_code == 200, paired.text
+        session = paired.json()["session"]
+        theirs = {
+            "Authorization": f"Bearer {session['access_token']}",
+            "X-CSRF-Token": session["csrf_token"],
+        }
+        shared = await client.put(
+            "/api/profile/me/sharing", json={"share_location": True}, headers=theirs
+        )
+        assert shared.status_code == 200, shared.text
+        tracker = await client.post(
+            "/api/profile/me/trackers", json={"label": "Phone"}, headers=theirs
+        )
+        assert tracker.status_code in (200, 201), tracker.text
+
+        client.cookies.clear()
+        web = await _web_headers(client, test_user["username"])
+        removed = await client.delete(f"/api/app/members/{invite['user_id']}", headers=web)
+        assert removed.status_code == 204, removed.text
+        gone = await client.delete(f"/api/auth/users/{invite['user_id']}", headers=web)
+        assert gone.status_code == 204, gone.text
+        assert await db_session.get(User, invite["user_id"]) is None
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            delete(CircleMember).where(CircleMember.user_id == invite["user_id"])
+        )
+        await db_session.execute(delete(AppDevice).where(AppDevice.user_id == invite["user_id"]))
+        await db_session.execute(
+            delete(AppPairCode).where(AppPairCode.user_id == invite["user_id"])
+        )
+        await db_session.execute(delete(User).where(User.id == invite["user_id"]))
+        await db_session.commit()

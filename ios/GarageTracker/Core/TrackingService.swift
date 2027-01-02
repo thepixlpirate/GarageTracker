@@ -68,7 +68,9 @@ final class TrackingService {
     private var saving: Bool { batterySaver || ProcessInfo.processInfo.isLowPowerModeEnabled }
 
     init() {
-        isEnabled = UserDefaults.standard.bool(forKey: "tracking.enabled")
+        // On for a new install: people expect their family to see them once
+        // they've set things up. Turning it off in Settings is remembered.
+        isEnabled = UserDefaults.standard.object(forKey: "tracking.enabled") as? Bool ?? true
         batterySaver = UserDefaults.standard.bool(forKey: "tracking.batterySaver")
         authorization = manager.authorizationStatus
         pending = Self.loadPending()

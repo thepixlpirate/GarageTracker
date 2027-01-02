@@ -378,6 +378,9 @@ final class AppModel {
         self.client = client
 
         await ensureTracker(client)
+        // Signing in to a family means sharing with it: on from the start, so
+        // nobody is left wondering why the family can't see them.
+        tracking.setEnabled(true)
         phase = .ready
         await refresh()
         let host = server.host() ?? server.absoluteString
